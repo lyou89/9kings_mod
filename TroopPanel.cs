@@ -444,6 +444,8 @@ namespace NineKings
             text.Append(FormatStat(named.Move / samples));
             text.Append("  alive x");
             text.Append((alive == null ? 0 : alive.Count).ToString(CultureInfo.InvariantCulture));
+            text.Append("  maxhp ");
+            text.Append(FormatHp(initial == null ? 0d : initial.MaxHp));
             text.Append("  hp ");
             text.Append(FormatHp(alive == null ? 0d : alive.CurrentHp));
             text.Append('\n');
