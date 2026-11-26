@@ -25,7 +25,7 @@ namespace NineKings
                 "Battle",
                 "ShowPanel",
                 true,
-                "Show the troop roster inside the game. F8 toggles this.");
+                "Show the troop roster inside the game. Left Alt toggles this.");
 
             AddComponent<TroopPanel>();
             Log.LogInfo($"Plugin {PluginInfo.PLUGIN_GUID} is loaded!");

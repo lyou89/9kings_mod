@@ -5,6 +5,7 @@ using System.Text;
 using Core;
 using Core.Entities;
 using Core.Itens;
+using Policies;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -23,22 +24,29 @@ namespace NineKings
         private Text _alliesText;
         private Text _enemiesText;
         private bool _overlayFailed;
+        private bool _policiesLogged;
+        private bool _policiesWarned;
         private int _snapWave = int.MinValue;
         private bool _snapLocked;
         private int _bestUnits;
         private int _lastSeenUnits = -1;
         private int _stableTicks;
+        private bool _paused;
+        private float _savedTimeScale = 1f;
         private SideSummary _initialAllies;
         private SideSummary _initialEnemies;
 
         private void Update()
         {
-            if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.F8) && NineKingsPlugin.ShowPanel != null)
+            if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.LeftAlt) && NineKingsPlugin.ShowPanel != null)
             {
                 NineKingsPlugin.ShowPanel.Value = !NineKingsPlugin.ShowPanel.Value;
                 NineKingsPlugin.LogSource?.LogInfo($"Troop panel {(NineKingsPlugin.ShowPanel.Value ? "shown" : "hidden")}.");
                 ApplyOverlay();
             }
+
+            if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.Space))
+                TogglePause();
 
             if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.F11))
                 KillEnemyTroops();
@@ -48,6 +56,44 @@ namespace NineKings
 
             _nextRefresh = Time.unscaledTime + RefreshSeconds;
             Refresh();
+        }
+
+        private void LateUpdate()
+        {
+            if (_paused && Time.timeScale != 0f)
+                Time.timeScale = 0f;
+        }
+
+        private void OnDestroy()
+        {
+            if (!_paused)
+                return;
+
+            Time.timeScale = _savedTimeScale;
+            AudioListener.pause = false;
+        }
+
+        private void TogglePause()
+        {
+            _paused = !_paused;
+            if (_paused)
+            {
+                _savedTimeScale = Time.timeScale;
+                if (_savedTimeScale <= 0f)
+                    _savedTimeScale = 1f;
+                Time.timeScale = 0f;
+                AudioListener.pause = true;
+                NineKingsPlugin.LogSource?.LogInfo("Game paused. Space resumes.");
+            }
+            else
+            {
+                Time.timeScale = _savedTimeScale;
+                AudioListener.pause = false;
+                NineKingsPlugin.LogSource?.LogInfo($"Game resumed at speed {_savedTimeScale}.");
+            }
+
+            Render();
+            ApplyOverlay();
         }
 
         private void KillEnemyTroops()
@@ -108,6 +154,7 @@ namespace NineKings
         {
             try
             {
+                LogPoliciesOnce();
                 GameplayData data = Wave.Data;
                 if (data != null && data.Running)
                     CaptureInitialRoster(data);
@@ -121,6 +168,65 @@ namespace NineKings
                 _enemies = ex.Message;
                 ApplyOverlay();
                 NineKingsPlugin.LogSource?.LogError($"Troop panel failed: {ex}");
+            }
+        }
+
+        private void LogPoliciesOnce()
+        {
+            if (_policiesLogged)
+                return;
+
+            try
+            {
+                Policy[] policies = Policy.GetAll();
+                if (policies == null || policies.Length == 0)
+                    return;
+
+                var text = new StringBuilder();
+                text.Append("Policies ");
+                text.Append(policies.Length.ToString(CultureInfo.InvariantCulture));
+                for (int i = 0; i < policies.Length; i++)
+                {
+                    Policy policy = policies[i];
+                    if (policy == null)
+                        continue;
+
+                    string description = null;
+                    try
+                    {
+                        description = policy.GetDescription();
+                    }
+                    catch (Exception)
+                    {
+                    }
+
+                    if (string.IsNullOrWhiteSpace(description))
+                    {
+                        try
+                        {
+                            description = policy.ItemDescriptionString;
+                        }
+                        catch (Exception)
+                        {
+                        }
+                    }
+
+                    text.Append('\n');
+                    text.Append(policy.GetType().Name);
+                    text.Append(": ");
+                    text.Append(description ?? "");
+                }
+
+                NineKingsPlugin.LogSource?.LogInfo(text.ToString());
+                _policiesLogged = true;
+            }
+            catch (Exception ex)
+            {
+                if (_policiesWarned)
+                    return;
+
+                _policiesWarned = true;
+                NineKingsPlugin.LogSource?.LogWarning($"Policy list is not ready yet: {ex.Message}");
             }
         }
 
@@ -161,15 +267,38 @@ namespace NineKings
             }
 
             bool spawning = data.SpawningEnemies || data.AreasSpawningAllies > 0;
+            bool wasLocked = _snapLocked;
             if (!spawning && _bestUnits > 0 && (_stableTicks >= 3 || units < _bestUnits))
                 _snapLocked = true;
+            if (!wasLocked && _snapLocked)
+                LogWaveEnemies();
+        }
+
+        private void LogWaveEnemies()
+        {
+            string king = "unknown";
+            try
+            {
+                KingAffection waveKing = Wave.WaveKing;
+                if (waveKing != null && !string.IsNullOrWhiteSpace(waveKing.Name))
+                    king = waveKing.Name;
+            }
+            catch (Exception ex)
+            {
+                king = ex.GetType().Name;
+            }
+
+            string troops = _initialEnemies == null
+                ? "Enemies  none"
+                : FormatSide("Enemies", _initialEnemies, _initialEnemies);
+            NineKingsPlugin.LogSource?.LogInfo($"Year {_snapWave} started. Enemy king: {king}\n{troops}");
         }
 
         private void Render()
         {
             if (_initialAllies == null && _initialEnemies == null)
             {
-                _header = "Waiting for a run.";
+                _header = _paused ? "PAUSED    Space resumes" : "Waiting for a run.    Space pauses";
                 _allies = "";
                 _enemies = "";
                 return;
@@ -177,7 +306,9 @@ namespace NineKings
 
             SideSummary liveAllies = Summarize(Wave.Allies);
             SideSummary liveEnemies = Summarize(Wave.Enemies);
-            _header = $"Year {_snapWave}    F8 hides";
+            _header = _paused
+                ? $"Year {_snapWave}    PAUSED    Space resumes"
+                : $"Year {_snapWave}    Space pauses    LeftAlt hides";
             _allies = FormatSide("Allies", _initialAllies, liveAllies);
             _enemies = FormatSide("Enemies", _initialEnemies, liveEnemies);
         }

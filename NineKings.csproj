@@ -79,16 +79,26 @@
       <HintPath>$(GamePath)\BepInEx\interop\UnityEngine.TextRenderingModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(GamePath)\BepInEx\interop\UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
-  <Target Name="DeployToGame" AfterTargets="Build">
+  <Target Name="copy_dll">
+    <Error Condition="!Exists('$(TargetPath)')"
+           Text="NineKings.dll has not been built. Run: dotnet build -c Debug" />
+    <Error Condition="'$(GamePath)' == '' or !Exists('$(GamePath)\BepInEx\plugins')"
+           Text="BepInEx plugins folder was not found. Pass GamePath if 9 Kings is installed somewhere else." />
     <Copy SourceFiles="$(TargetPath)"
           DestinationFolder="$(GamePath)\BepInEx\plugins\"
-          Condition="'$(GamePath)' != '' and Exists('$(GamePath)\BepInEx\plugins')"
           SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetDir)$(TargetName).pdb"
           DestinationFolder="$(GamePath)\BepInEx\plugins\"
-          Condition="'$(GamePath)' != '' and Exists('$(GamePath)\BepInEx\plugins') and Exists('$(TargetDir)$(TargetName).pdb')"
+          Condition="Exists('$(TargetDir)$(TargetName).pdb')"
           SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="Copied $(TargetFileName) to $(GamePath)\BepInEx\plugins\" />
   </Target>
+
+  <Target Name="DeployToGame" AfterTargets="Build" DependsOnTargets="copy_dll" />
 </Project>
