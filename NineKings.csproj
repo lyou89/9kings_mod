@@ -1,0 +1,94 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>NineKings</AssemblyName>
+    <RootNamespace>NineKings</RootNamespace>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GameName>9 Kings</GameName>
+    <GameDataDir>9Kings_Data</GameDataDir>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Path1>$(HOME)\.local\share\Steam\steamapps\common\$(GameName)</Path1>
+    <Path2>C:\Program Files (x86)\Steam\steamapps\common\$(GameName)</Path2>
+    <Path3>D:\Games\$(GameName)</Path3>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <GamePath Condition="Exists('$(Path1)')">$(Path1)</GamePath>
+    <GamePath Condition="'$(GamePath)' == '' and Exists('$(Path2)')">$(Path2)</GamePath>
+    <GamePath Condition="'$(GamePath)' == '' and Exists('$(Path3)')">$(Path3)</GamePath>
+  </PropertyGroup>
+
+  <Target Name="WarnIfBadGamePath" AfterTargets="PrepareForBuild">
+    <Warning Condition="'$(GamePath)' == ''"
+             Text="No 9 Kings install was detected. Pass it explicitly: dotnet build --property GamePath=&quot;path-to-9-kings&quot;" />
+    <Warning Condition="'$(GamePath)' != '' and !Exists('$(GamePath)\$(GameDataDir)')"
+             Text="Game path '$(GamePath)' does not contain $(GameDataDir)." />
+    <Warning Condition="'$(GamePath)' != '' and !Exists('$(GamePath)\BepInEx\core\BepInEx.Unity.IL2CPP.dll')"
+             Text="Game path '$(GamePath)' does not have BepInEx 6 IL2CPP installed." />
+    <Warning Condition="'$(GamePath)' != '' and !Exists('$(GamePath)\BepInEx\interop\Assembly-CSharp.dll')"
+             Text="Interop assemblies are missing. Launch 9 Kings once so BepInEx can generate BepInEx\interop." />
+  </Target>
+
+  <ItemGroup>
+    <Reference Include="BepInEx.Core">
+      <HintPath>$(GamePath)\BepInEx\core\BepInEx.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx.Unity.IL2CPP">
+      <HintPath>$(GamePath)\BepInEx\core\BepInEx.Unity.IL2CPP.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(GamePath)\BepInEx\core\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Runtime">
+      <HintPath>$(GamePath)\BepInEx\core\Il2CppInterop.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2Cppmscorlib">
+      <HintPath>$(GamePath)\BepInEx\interop\Il2Cppmscorlib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(GamePath)\BepInEx\interop\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(GamePath)\BepInEx\interop\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(GamePath)\BepInEx\interop\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(GamePath)\BepInEx\interop\UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(GamePath)\BepInEx\interop\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(GamePath)\BepInEx\interop\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="DeployToGame" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath)"
+          DestinationFolder="$(GamePath)\BepInEx\plugins\"
+          Condition="'$(GamePath)' != '' and Exists('$(GamePath)\BepInEx\plugins')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(TargetDir)$(TargetName).pdb"
+          DestinationFolder="$(GamePath)\BepInEx\plugins\"
+          Condition="'$(GamePath)' != '' and Exists('$(GamePath)\BepInEx\plugins') and Exists('$(TargetDir)$(TargetName).pdb')"
+          SkipUnchangedFiles="true" />
+  </Target>
+</Project>

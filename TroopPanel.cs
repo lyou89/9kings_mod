@@ -1,0 +1,484 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Core;
+using Core.Entities;
+using Core.Itens;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace NineKings
+{
+    public sealed class TroopPanel : MonoBehaviour
+    {
+        private const float RefreshSeconds = 0.2f;
+
+        private float _nextRefresh;
+        private string _header = "Waiting for a run.";
+        private string _allies = "";
+        private string _enemies = "";
+        private GameObject _root;
+        private Text _headerText;
+        private Text _alliesText;
+        private Text _enemiesText;
+        private bool _overlayFailed;
+        private int _snapWave = int.MinValue;
+        private bool _snapLocked;
+        private int _bestUnits;
+        private int _lastSeenUnits = -1;
+        private int _stableTicks;
+        private SideSummary _initialAllies;
+        private SideSummary _initialEnemies;
+
+        private void Update()
+        {
+            if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.F8) && NineKingsPlugin.ShowPanel != null)
+            {
+                NineKingsPlugin.ShowPanel.Value = !NineKingsPlugin.ShowPanel.Value;
+                NineKingsPlugin.LogSource?.LogInfo($"Troop panel {(NineKingsPlugin.ShowPanel.Value ? "shown" : "hidden")}.");
+                ApplyOverlay();
+            }
+
+            if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.F11))
+                KillEnemyTroops();
+
+            if (Time.unscaledTime < _nextRefresh)
+                return;
+
+            _nextRefresh = Time.unscaledTime + RefreshSeconds;
+            Refresh();
+        }
+
+        private void KillEnemyTroops()
+        {
+            try
+            {
+                GameplayData data = Wave.Data;
+                bool battle = data != null && data.Running && (data.CombatOn || data.SpawningEnemies || Wave.EnemiesAlive > 0);
+                if (!battle)
+                {
+                    NineKingsPlugin.LogSource?.LogInfo("F11 ignored: not in battle.");
+                    return;
+                }
+
+                Il2CppSystem.Collections.Generic.List<Troop> enemies = Wave.Enemies;
+                if (enemies == null || enemies.Count == 0)
+                {
+                    NineKingsPlugin.LogSource?.LogInfo("F11 ignored: no enemies.");
+                    return;
+                }
+
+                int count = enemies.Count;
+                var batch = new Troop[count];
+                for (int i = 0; i < count; i++)
+                    batch[i] = enemies[i];
+
+                int killed = 0;
+                var hitColor = new Il2CppSystem.Nullable<HitEffectColor>(HitEffectColor.Enemies);
+                for (int i = 0; i < batch.Length; i++)
+                {
+                    Troop troop = batch[i];
+                    if (troop == null || troop.IsQueuedForDespawn || troop.CurrentHP <= 0d)
+                        continue;
+
+                    try
+                    {
+                        double hit = Math.Max(Math.Max(troop.CurrentHP, SafeMaxHp(troop)), 1d) * 10d;
+                        troop.Damage(hit, false, 0f, 0L, troop, false, 0L, hitColor);
+                        killed++;
+                    }
+                    catch (Exception ex)
+                    {
+                        troop.CurrentHP = 0d;
+                        killed++;
+                        NineKingsPlugin.LogSource?.LogWarning($"Damage failed for {troop.GetType().Name}, cleared health instead: {ex.Message}");
+                    }
+                }
+
+                NineKingsPlugin.LogSource?.LogInfo($"F11 killed {killed} enemy troops.");
+            }
+            catch (Exception ex)
+            {
+                NineKingsPlugin.LogSource?.LogError($"F11 failed: {ex}");
+            }
+        }
+
+        private void Refresh()
+        {
+            try
+            {
+                GameplayData data = Wave.Data;
+                if (data != null && data.Running)
+                    CaptureInitialRoster(data);
+                Render();
+                ApplyOverlay();
+            }
+            catch (Exception ex)
+            {
+                _header = "Troop panel error";
+                _allies = ex.GetType().Name;
+                _enemies = ex.Message;
+                ApplyOverlay();
+                NineKingsPlugin.LogSource?.LogError($"Troop panel failed: {ex}");
+            }
+        }
+
+        private void CaptureInitialRoster(GameplayData data)
+        {
+            if (data.Wave != _snapWave)
+            {
+                _snapWave = data.Wave;
+                _snapLocked = false;
+                _bestUnits = 0;
+                _lastSeenUnits = -1;
+                _stableTicks = 0;
+                _initialAllies = null;
+                _initialEnemies = null;
+            }
+
+            if (_snapLocked)
+                return;
+
+            SideSummary allies = Summarize(Wave.Allies);
+            SideSummary enemies = Summarize(Wave.Enemies);
+            int units = allies.Units + enemies.Units;
+            if (units != _lastSeenUnits)
+            {
+                _lastSeenUnits = units;
+                _stableTicks = 0;
+            }
+            else
+            {
+                _stableTicks++;
+            }
+
+            if (enemies.Units > 0 && units >= _bestUnits)
+            {
+                _bestUnits = units;
+                _initialAllies = allies;
+                _initialEnemies = enemies;
+            }
+
+            bool spawning = data.SpawningEnemies || data.AreasSpawningAllies > 0;
+            if (!spawning && _bestUnits > 0 && (_stableTicks >= 3 || units < _bestUnits))
+                _snapLocked = true;
+        }
+
+        private void Render()
+        {
+            if (_initialAllies == null && _initialEnemies == null)
+            {
+                _header = "Waiting for a run.";
+                _allies = "";
+                _enemies = "";
+                return;
+            }
+
+            SideSummary liveAllies = Summarize(Wave.Allies);
+            SideSummary liveEnemies = Summarize(Wave.Enemies);
+            _header = $"Year {_snapWave}    F8 hides";
+            _allies = FormatSide("Allies", _initialAllies, liveAllies);
+            _enemies = FormatSide("Enemies", _initialEnemies, liveEnemies);
+        }
+
+        private void ApplyOverlay()
+        {
+            if (_overlayFailed)
+                return;
+
+            try
+            {
+                EnsureOverlay();
+                if (_root == null)
+                    return;
+
+                bool visible = NineKingsPlugin.ShowPanel == null || NineKingsPlugin.ShowPanel.Value;
+                if (_root.activeSelf != visible)
+                    _root.SetActive(visible);
+                if (!visible)
+                    return;
+
+                _headerText.text = _header ?? "";
+                _alliesText.text = _allies ?? "";
+                _enemiesText.text = _enemies ?? "";
+            }
+            catch (Exception ex)
+            {
+                _overlayFailed = true;
+                NineKingsPlugin.LogSource?.LogError($"In-game troop panel failed: {ex}");
+            }
+        }
+
+        private void EnsureOverlay()
+        {
+            if (_root != null)
+                return;
+
+            _root = new GameObject("NineKingsTroopPanel");
+            DontDestroyOnLoad(_root);
+
+            var canvas = _root.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 5000;
+
+            var scaler = _root.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (font == null)
+                font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+            var background = CreateBackground(_root.transform);
+            _headerText = CreateLabel(background, font, 18, FontStyle.Bold, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(12f, -42f), new Vector2(-12f, -8f));
+            _alliesText = CreateLabel(background, font, 15, FontStyle.Normal, new Vector2(0f, 0f), new Vector2(0.5f, 1f), new Vector2(12f, 10f), new Vector2(-8f, -48f));
+            _enemiesText = CreateLabel(background, font, 15, FontStyle.Normal, new Vector2(0.5f, 0f), new Vector2(1f, 1f), new Vector2(8f, 10f), new Vector2(-12f, -48f));
+            NineKingsPlugin.LogSource?.LogInfo("Troop panel is drawing inside the game.");
+        }
+
+        private static RectTransform CreateBackground(Transform parent)
+        {
+            var panel = new GameObject("Background");
+            panel.transform.SetParent(parent, false);
+            var image = panel.AddComponent<Image>();
+            image.color = new Color(0.05f, 0.06f, 0.08f, 0.82f);
+            image.raycastTarget = false;
+            var rect = image.rectTransform;
+            rect.anchorMin = new Vector2(0.08f, 0.58f);
+            rect.anchorMax = new Vector2(0.92f, 0.98f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            return rect;
+        }
+
+        private static Text CreateLabel(Transform parent, Font font, int size, FontStyle style, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            var label = new GameObject("Label");
+            label.transform.SetParent(parent, false);
+            var text = label.AddComponent<Text>();
+            text.font = font;
+            text.fontSize = size;
+            text.fontStyle = style;
+            text.color = new Color(0.95f, 0.93f, 0.86f);
+            text.alignment = TextAnchor.UpperLeft;
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.raycastTarget = false;
+            text.supportRichText = false;
+            var rect = text.rectTransform;
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.offsetMin = offsetMin;
+            rect.offsetMax = offsetMax;
+            return text;
+        }
+
+        private static SideSummary Summarize(Il2CppSystem.Collections.Generic.List<Troop> troops)
+        {
+            var rows = new Dictionary<string, Row>(StringComparer.Ordinal);
+            var summary = new SideSummary();
+            if (troops == null)
+            {
+                summary.Rows = Array.Empty<Row>();
+                return summary;
+            }
+
+            int count = troops.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Troop troop = troops[i];
+                if (troop == null || troop.IsQueuedForDespawn || troop.CurrentHP <= 0d)
+                    continue;
+                if (troop.Type != EntityType.Battler)
+                    continue;
+
+                string key = TroopLabel(troop);
+                if (!rows.TryGetValue(key, out Row row))
+                {
+                    row = new Row { Name = key };
+                    rows.Add(key, row);
+                }
+
+                int bodies = troop.clusterSize > 1 ? troop.clusterSize : 1;
+                double maxHp = SafeMaxHp(troop);
+                row.Count += bodies;
+                row.Samples++;
+                row.Attack += SafeStat(troop.GetAttackStrength);
+                row.Speed += SafeStat(troop.GetAttackSpeed);
+                row.Move += SafeStat(troop.GetMoveSpeed);
+                row.CurrentHp += troop.CurrentHP;
+                row.MaxHp += maxHp;
+                summary.Units += bodies;
+                summary.CurrentHp += troop.CurrentHP;
+                summary.MaxHp += maxHp;
+            }
+
+            var sorted = new List<Row>(rows.Values);
+            sorted.Sort(static (a, b) =>
+            {
+                int byCount = b.Count.CompareTo(a.Count);
+                return byCount != 0 ? byCount : string.Compare(a.Name, b.Name, StringComparison.Ordinal);
+            });
+            summary.Rows = sorted.ToArray();
+            summary.Count = summary.Rows.Length;
+            return summary;
+        }
+
+        private static double SafeStat(Func<double> read)
+        {
+            try
+            {
+                return read();
+            }
+            catch (Exception)
+            {
+                return 0d;
+            }
+        }
+
+        private static double SafeMaxHp(Troop troop)
+        {
+            try
+            {
+                double maxHp = troop.GetMaxHP();
+                if (maxHp > 0d)
+                    return maxHp;
+            }
+            catch (Exception)
+            {
+            }
+
+            return Math.Max(troop.CurrentHP, 0d);
+        }
+
+        private static string TroopLabel(Troop troop)
+        {
+            string name = null;
+            try
+            {
+                CardSo card = troop.CardScriptable;
+                if (card != null)
+                {
+                    name = FirstText(card.ItemName, card.ItemNameString);
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            if (string.IsNullOrWhiteSpace(name))
+                name = troop.GetType().Name;
+
+            if (name.StartsWith("Troop_", StringComparison.Ordinal))
+                name = name.Substring("Troop_".Length);
+
+            string range = troop.Range switch
+            {
+                EntityRange.Range => "ranged",
+                EntityRange.NotPriority => "other",
+                _ => "melee"
+            };
+            return name + " (" + range + ")";
+        }
+
+        private static string FirstText(string preferred, string fallback)
+        {
+            if (!string.IsNullOrWhiteSpace(preferred))
+                return preferred;
+            return string.IsNullOrWhiteSpace(fallback) ? null : fallback;
+        }
+
+        private static string FormatSide(string title, SideSummary initial, SideSummary live)
+        {
+            var text = new StringBuilder();
+            var liveByName = new Dictionary<string, Row>(StringComparer.Ordinal);
+            if (live != null)
+            {
+                for (int i = 0; i < live.Rows.Length; i++)
+                    liveByName[live.Rows[i].Name] = live.Rows[i];
+            }
+
+            text.Append(title);
+            text.Append("  start x");
+            text.Append((initial == null ? 0 : initial.Units).ToString(CultureInfo.InvariantCulture));
+            text.Append("  alive x");
+            text.Append((live == null ? 0 : live.Units).ToString(CultureInfo.InvariantCulture));
+            text.Append("  hp ");
+            text.Append(FormatHp(live == null ? 0d : live.CurrentHp));
+            text.Append('\n');
+
+            if (initial == null || initial.Rows.Length == 0)
+            {
+                text.Append("none");
+                return text.ToString();
+            }
+
+            for (int i = 0; i < initial.Rows.Length; i++)
+            {
+                Row row = initial.Rows[i];
+                liveByName.TryGetValue(row.Name, out Row alive);
+                AppendRow(text, row, alive);
+                liveByName.Remove(row.Name);
+            }
+
+            foreach (Row extra in liveByName.Values)
+                AppendRow(text, null, extra);
+
+            return text.ToString();
+        }
+
+        private static void AppendRow(StringBuilder text, Row initial, Row alive)
+        {
+            Row named = initial ?? alive;
+            double samples = Math.Max(named.Samples, 1);
+            text.Append(named.Name);
+            text.Append("  x");
+            text.Append((initial == null ? 0 : initial.Count).ToString(CultureInfo.InvariantCulture));
+            text.Append("  atk ");
+            text.Append(FormatStat(named.Attack / samples));
+            text.Append("  spd ");
+            text.Append(FormatStat(named.Speed / samples));
+            text.Append("  mov ");
+            text.Append(FormatStat(named.Move / samples));
+            text.Append("  alive x");
+            text.Append((alive == null ? 0 : alive.Count).ToString(CultureInfo.InvariantCulture));
+            text.Append("  hp ");
+            text.Append(FormatHp(alive == null ? 0d : alive.CurrentHp));
+            text.Append('\n');
+        }
+
+        private static string FormatStat(double value)
+        {
+            return value.ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        private static string FormatHp(double value)
+        {
+            double rounded = Math.Round(value);
+            return rounded.ToString("N0", CultureInfo.InvariantCulture);
+        }
+
+        private sealed class Row
+        {
+            public string Name;
+            public int Count;
+            public int Samples;
+            public double Attack;
+            public double Speed;
+            public double Move;
+            public double CurrentHp;
+            public double MaxHp;
+        }
+
+        private sealed class SideSummary
+        {
+            public Row[] Rows = Array.Empty<Row>();
+            public int Count;
+            public int Units;
+            public double CurrentHp;
+            public double MaxHp;
+        }
+    }
+}
