@@ -17,16 +17,20 @@ namespace NineKings
         private static bool _ready;
         private static bool _applying;
         private static List<string> _allKingsPolicies = new List<string>();
+        private static List<string> _highPctNames = new List<string>();
         private static string[] _order = Array.Empty<string>();
         private static Policy[] _chosen = Array.Empty<Policy>();
+        private static Policy[] _highPct = Array.Empty<Policy>();
 
         internal static void Load(string path)
         {
             _active = false;
             _ready = false;
             _allKingsPolicies = new List<string>();
+            _highPctNames = new List<string>();
             _order = Array.Empty<string>();
             _chosen = Array.Empty<Policy>();
+            _highPct = Array.Empty<Policy>();
 
             if (!File.Exists(path))
             {
@@ -34,7 +38,8 @@ namespace NineKings
                 return;
             }
 
-            List<string> names = ReadAllKingsPolicies(File.ReadAllText(path));
+            string yaml = File.ReadAllText(path);
+            List<string> names = ReadList(yaml, "All_Kings_Policies");
             if (names == null || names.Count == 0)
             {
                 NineKingsPlugin.LogSource?.LogInfo($"{path} has an empty All_Kings_Policies list. Policy.GetAll and Policy.GetRandom stay on the full list.");
@@ -42,9 +47,10 @@ namespace NineKings
             }
 
             _allKingsPolicies = names;
+            _highPctNames = ReadList(yaml, "High_Pct_Policies") ?? new List<string>();
             _active = true;
             NineKingsPlugin.LogSource?.LogInfo(
-                $"Policy filter loaded {names.Count.ToString()} All_Kings name(s) from {path}. GetAll keeps those, then adds every policy whose king is not All_Kings. GetRandom picks from that list.");
+                $"Policy filter loaded {names.Count.ToString()} All_Kings name(s) and {_highPctNames.Count.ToString()} High_Pct name(s) from {path}. GetRandom gives the High_Pct names a 1/5 chance, split evenly.");
         }
 
         internal static string ClassName(Policy policy)
@@ -93,6 +99,7 @@ namespace NineKings
                 }
 
                 _chosen = kept.ToArray();
+                _highPct = Resolve(byName, _highPctNames);
                 policies = _chosen;
             }
             catch (Exception ex)
@@ -173,6 +180,30 @@ namespace NineKings
                 text.Append(string.Join(", ", missing));
             }
 
+            Policy[] highPct = Resolve(byName, _highPctNames);
+            if (_highPctNames.Count > 0)
+            {
+                text.Append("\nHigh_Pct_Policies: ");
+                text.Append(highPct.Length.ToString());
+                text.Append(" found");
+                var foundNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < highPct.Length; i++)
+                    foundNames.Add(ClassName(highPct[i]));
+
+                var missingHigh = new List<string>();
+                for (int i = 0; i < _highPctNames.Count; i++)
+                {
+                    if (!foundNames.Contains(_highPctNames[i]))
+                        missingHigh.Add(_highPctNames[i]);
+                }
+
+                if (missingHigh.Count > 0)
+                {
+                    text.Append(". Not in the game list: ");
+                    text.Append(string.Join(", ", missingHigh));
+                }
+            }
+
             NineKingsPlugin.LogSource?.LogInfo(text.ToString());
         }
 
@@ -189,7 +220,33 @@ namespace NineKings
                 if (_chosen == null || _chosen.Length == 0)
                     return;
 
-                policy = _chosen[Random.Next(_chosen.Length)];
+                Policy[] high = _highPct;
+                if (high != null && high.Length > 0 && Random.Next(5) == 0)
+                {
+                    policy = high[Random.Next(high.Length)];
+                    return;
+                }
+
+                var highNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (high != null)
+                {
+                    for (int i = 0; i < high.Length; i++)
+                        highNames.Add(ClassName(high[i]));
+                }
+
+                var pool = new List<Policy>(_chosen.Length);
+                for (int i = 0; i < _chosen.Length; i++)
+                {
+                    if (!highNames.Contains(ClassName(_chosen[i])))
+                        pool.Add(_chosen[i]);
+                }
+
+                if (pool.Count == 0)
+                    pool.AddRange(high ?? Array.Empty<Policy>());
+                if (pool.Count == 0)
+                    return;
+
+                policy = pool[Random.Next(pool.Count)];
             }
             catch (Exception ex)
             {
@@ -197,17 +254,34 @@ namespace NineKings
             }
         }
 
-        private static List<string> ReadAllKingsPolicies(string yaml)
+        private static Policy[] Resolve(Dictionary<string, Policy> byName, List<string> names)
+        {
+            var found = new List<Policy>();
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < names.Count; i++)
+            {
+                Policy policy;
+                if (!byName.TryGetValue(names[i], out policy))
+                    continue;
+
+                string actual = ClassName(policy);
+                if (!used.Add(actual))
+                    continue;
+
+                found.Add(policy);
+            }
+
+            return found.ToArray();
+        }
+
+        private static List<string> ReadList(string yaml, string key)
         {
             string[] lines = yaml.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
             for (int i = 0; i < lines.Length; i++)
             {
                 string trimmed = StripComment(lines[i]).Trim();
-                if (!trimmed.StartsWith("All_Kings_Policies", StringComparison.Ordinal))
-                    continue;
-
                 int colon = trimmed.IndexOf(':');
-                if (colon < 0 || trimmed.Substring(0, colon).Trim() != "All_Kings_Policies")
+                if (colon < 0 || trimmed.Substring(0, colon).Trim() != key)
                     continue;
 
                 string rest = trimmed.Substring(colon + 1).Trim();

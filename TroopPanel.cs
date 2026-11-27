@@ -26,6 +26,8 @@ namespace NineKings
         private bool _overlayFailed;
         private bool _policiesLogged;
         private bool _policiesWarned;
+        private bool _poolsWarned;
+        private readonly HashSet<IntPtr> _loggedPools = new HashSet<IntPtr>();
         private int _snapWave = int.MinValue;
         private bool _snapLocked;
         private int _bestUnits;
@@ -155,6 +157,7 @@ namespace NineKings
             try
             {
                 LogPoliciesOnce();
+                LogPolicyPools();
                 GameplayData data = Wave.Data;
                 if (data != null && data.Running)
                     CaptureInitialRoster(data);
@@ -229,6 +232,72 @@ namespace NineKings
 
                 _policiesWarned = true;
                 NineKingsPlugin.LogSource?.LogWarning($"Policy list is not ready yet: {ex.Message}");
+            }
+        }
+
+        private void LogPolicyPools()
+        {
+            try
+            {
+                PolicyPoolSO[] pools = Resources.FindObjectsOfTypeAll<PolicyPoolSO>();
+                if (pools == null)
+                    return;
+
+                for (int i = 0; i < pools.Length; i++)
+                {
+                    PolicyPoolSO pool = pools[i];
+                    if (pool == null || !_loggedPools.Add(pool.Pointer))
+                        continue;
+
+                    Policy[] policies = pool.policies;
+                    int count = policies == null ? 0 : policies.Length;
+                    var text = new StringBuilder();
+                    text.Append("PolicyPoolSO ");
+                    text.Append(pool.name);
+                    text.Append(" (");
+                    text.Append(count.ToString(CultureInfo.InvariantCulture));
+                    text.Append(')');
+                    for (int p = 0; p < count; p++)
+                    {
+                        Policy policy = policies[p];
+                        text.Append('\n');
+                        text.Append(policy == null ? "null" : PolicyFilter.ClassName(policy));
+                    }
+
+                    NineKingsPlugin.LogSource?.LogInfo(text.ToString());
+                }
+            }
+            catch (Exception ex)
+            {
+                if (_poolsWarned)
+                    return;
+
+                _poolsWarned = true;
+                NineKingsPlugin.LogSource?.LogWarning($"Policy pools are not ready yet: {ex.Message}");
+            }
+
+            PolicyStoreSO[] stores = Resources.FindObjectsOfTypeAll<PolicyStoreSO>();
+
+            for (int i = 0; stores != null && i < stores.Length; i++)
+            {
+                PolicyStoreSO store = stores[i];
+                if (store == null || !_loggedPools.Add(store.Pointer))
+                    continue;
+
+                var text = new StringBuilder();
+                text.Append("PolicyStoreSO ");
+                text.Append(store.name);
+                text.Append(" (");
+                text.Append("default chaos chance = ");
+                text.Append(store.DefaultChaosChance.ToString(CultureInfo.InvariantCulture));
+                text.Append(", default special chance per policy = ");
+                text.Append(store.DefaultSpecialChance.ToString(CultureInfo.InvariantCulture));
+                text.Append(')');
+
+                store.DefaultChaosChance = 5.0f;
+                store.DefaultSpecialChance = 5.0f;
+
+                NineKingsPlugin.LogSource?.LogInfo(text.ToString());
             }
         }
 
