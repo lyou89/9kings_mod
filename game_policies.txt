@@ -1,0 +1,160 @@
+[Info   :   9 Kings] Policies 159
+Abrakadabra  king KingOfSpells: <color=#726EFC>10%</color> of all enemies turn into frogs.
+Agronomy  king KingOfNothing: Gives you <color=#51EBB3>+1</color> <link="Building_Farm|17"><color=#51EBB3>Farm</color></link> card for each occupied plot in your kingdom.
+ArcanePinnacle  king KingOfSpells: All <link="Troop_Wizard|4"><color=#726EFC>Wizards</color></link> gain <color=#726EFC>+100</color> damage and their HP is set to <color=#726EFC>1</color>.
+Archaeology  king All_Kings: All locked plots get a treasure chest.
+Armory  king KingOfNothing: All <color=#51EBB3>troops</color> gain <color=#51EBB3>+3</color> stacks of <link="Spell_Truce|33"><color=#51EBB3>Steel Coat</color></link>.
+Athenaeum  king KingOfSpells: Replaces your hand with <color=#726EFC>9</color> random <color=#726EFC>enchantment</color> cards.
+Augur  king All_Kings: Your support <color=#51EBB3>buildings</color> apply their effects one more time.
+BabyBoom  king KingOfNature: Adds <color=#00E91F>+5</color> <link="Spell_Procreate|12"><color=#00E91F>Procreate</color></link> cards to your hand.
+Bargain  king All_Kings: Merchant's cards cost half the price.
+Barricade  king KingOfStone: Walls reflect <color=#694D4D>+50%</color> of damage taken.
+BigBang  king KingOfTime: <link="Building_Hourglass|0"><color=#F6C3FF>Hourglass</color></link>'s first attack now stuns enemies for <color=#F6C3FF>+1</color> seconds.
+BlackMarket  king JackOfChaos: Triggers a Chaos shop event.
+Blight  king KingOfNature: All <color=#00E91F>troops</color> with <link="Spell_Venom|16"><color=#00E91F>Poison Vial</color></link> get <color=#00E91F>+1</color> extra stack every year.
+Blitzhaste  king All_Kings: <color=#51EBB3>Doubles</color> the movement speed of all <color=#51EBB3>troops</color>.
+Bloodbath  king KingOfBlood: <link="Spell_Oblation|0"><color=#FF0000>Oblation</color></link> now also gives <color=#FF0000>+1%</color> damage to plots per <color=#FF0000>troop</color> added.
+Bootcamp  king JackOfRainbow: The damage and HP of the next card you place on an empty plot are multiplied by the year you're in.
+Bounty  king KingOfGreed: Gives you <color=#FFCC01>+1</color> gold for every <color=#FFCC01>9</color> allied unit deaths.
+Brickmaster  king KingOfStone: <color=#694D4D>Doubles</color> the HP of all <color=#694D4D>buildings</color>.
+Enrage  king No_King: All plots gain <color=#FF0000>+4.321%</color> damage.
+BrokenFastforward  king No_King: Levels up one random plot twice.
+BrokenInterest  king No_King: Gives you <color=#FF0000>+1</color> gold, multiplied by your current year.
+BrokenLoot  king No_King: Automatically triggers a card loot event.
+Nullify  king No_King: Gives you <color=#FF0000>3</color> <link="Spell_TempNull|17"><color=#FF0000>Temp Null</color></link> cards.
+BrokenProvisions  king No_King: All plots gain <color=#FF0000>+4.321%</color> to all stats.
+BrokenPunctuality  king No_King: Gives you <color=#FF0000>2</color> random Time cards.
+BrokenRecovery  king No_King: All plots gain <color=#FF0000>+4.321%</color> HP.
+Redo  king No_King: Gives you <color=#FF0000>+2</color> free re-rolls.
+Bulldozers  king KingOfStone: Replaces your hand with 9 <link="Spell_Earthworks|26"><color=#694D4D>Earthworks</color></link> cards.
+Burglary  king KingOfGreed: All <color=#FFCC01>troops</color> gain <color=#FFCC01>+3</color> stacks of <link="Spell_MidasTouch|33"><color=#FFCC01>Midas Touch</color></link>.
+CatchUp  king JackOfChaos: New cards placed from your hand now start with <color=#EAB6B6>+999%</color> initial stats.
+Catharsis  king All_Kings: All <color=#51EBB3>troops</color> on the field now have the same damage as your strongest <color=#51EBB3>troop</color>'s current damage.
+Conscription  king All_Kings: Every plot with <color=#51EBB3>troops</color> now gains <color=#51EBB3>+1</color> unit every year.
+Covenant  king KingOfBlood: <color=#FF0000>Doubles</color> the stats of all active <link="Building_DemonsAltar|32"><color=#FF0000>Demon Altars</color></link>.
+Darkness  king JackOfChaos: Destroys all Rainbow cards in your kingdom. For each destroyed, gives <color=#EAB6B6>+999</color> damage to all remaining plots.
+DeathPool  king KingOfBlood: Receive a <link="Spell_Sacrifice|10"><color=#FF0000>Sacrifice</color></link> card every time you throw a card in the pit. Does not work with <link="Spell_Sacrifice|84"><color=#FF0000>Sacrifice</color></link> cards.
+Debris  king KingOfTime: Whenever you use <link="Spell_Regression|17"><color=#F6C3FF>Regression</color></link>, you get +1 <link="Spell_TempNull|40"><color=#F6C3FF>Temp Null</color></link> card.
+DemolitionCrew  king All_Kings: Adds <color=#51EBB3>+1</color> copy of every destruction <color=#51EBB3>tome</color> to your hand.
+Development  king KingOfNothing: Gives you <color=#51EBB3>+1</color> <link="Spell_Wildcard|17"><color=#51EBB3>Wildcard</color></link> card for each empty plot you have.
+Devolve  king KingOfTime: <color=#F6C3FF>20%</color> of enemies are turned into kids with half of their stats.
+Dismantling  king KingOfNomads: <link="Building_Camp|0"><color=#78CFDD>Camps</color></link> now also trigger their effect whenever any plot is destroyed.
+Distillery  king KingOfStone: <link="Building_Cauldron|0"><color=#694D4D>Cauldrons</color></link> now affect all plots around them, including those that are diagonally adjacent.
+Diversification  king JackOfRainbow: Can now choose between <color=#FF61AD>+3</color> loot cards. Get loot from all enemy kings.
+Dragonborn  king KingOfNomads: Dragons now spit blue fire and attack <color=#78CFDD>+1</color> time per battle.
+Dynamites  king KingOfStone: Each trap is now triggered <color=#694D4D>+1</color> time in battle.
+Embalming  king KingOfBlood: Enemies killed have a <color=#FF0000>+10%</color> chance to be summoned back to life as allies.
+Empower  king All_Kings: Increases the damage of all your units and <color=#51EBB3>towers</color> by <color=#51EBB3>+50%</color>.
+Engineering  king KingOfStone: <color=#694D4D>Doubles</color> the damage of all <color=#694D4D>towers</color>.
+Enrichment  king KingOfSpells: <color=#726EFC>Doubles</color> all <color=#726EFC>enchantments</color> of all your active <color=#726EFC>troops</color>.
+Exploration  king All_Kings: Allows you to pick <color=#51EBB3>+3</color> new plots to unlock.
+Eyeglass  king All_Kings: All your plots get <color=#51EBB3>+30%</color> raw chance to deal critical damage.
+Farshot  king No_King: Policy_Farshot_desc
+Fireball  king KingOfNothing: <link="Building_Castle|0"><color=#51EBB3>Castle</color></link> hits now leave a trail of fire on the ground that deals <color=#51EBB3>+1</color> damage per tick.
+Fireworks  king KingOfBlood: <link="Troop_Exploder|0"><color=#FF0000>Bombers</color></link> have their attack range area <color=#FF0000>doubled</color>.
+Flux  king No_King: Policy_Flux_Desc
+Foreclosure  king KingOfGreed: Mortgaged cards go back to your hand.
+Fracture  king KingOfTime: Travels <color=#F6C3FF>3</color> years back in time.
+Frankensteinian  king No_King: Policy_Frankensteinian_Desc
+Freshmen  king KingOfNothing: <color=#51EBB3>Triples</color> all stats of all level <color=#51EBB3>1</color> <color=#51EBB3>troops</color>.
+Frostbite  king KingOfNomads: <link="Spell_Frost|0"><color=#78CFDD>Frost</color></link> now deals damage per second. <color=#78CFDD>+1</color> damage per stack.
+Futurism  king KingOfProgress: All <color=#F08842>troops</color> can now level up to level <color=#F08842>99</color>.
+Tinkering  king JackOfRainbow: Gives you two cards after every battle. You can no longer choose your loot.
+Garrison  king No_King: All <color=#FF0000>buildings</color> now shoot arrows. Arrows cause as much damage as the year you're in.
+Gigafunghi  king KingOfNature: Fuses all your current <link="Building_Spore|23"><color=#00E91F>Mycelium</color></link>'s spores into a Giga Mushroom with <color=#00E91F>double</color> stats.
+Gigasaur  king KingOfNomads: <color=#78CFDD>Doubles</color> the size and damage of all <link="Troop_Raptor|35"><color=#78CFDD>Raptors</color></link>.
+GoldenHour  king KingOfGreed: Every time you gain gold in battle, your <link="Building_Wat|41"><color=#FFCC01>Palace</color></link> shoots a beam that hits a random target. Deals damage equal to the gold you have.
+Grace  king All_Kings: Triggers a second blessing event 9 years from now.
+Gunpowder  king All_Kings: Increases the area of AoE attacks by <color=#51EBB3>+30%</color>.
+Havoc  king JackOfRainbow: Gives you a random destruction card every time you destroy a plot.
+Heartvine  king KingOfNature: <link="Building_Ent|0"><color=#00E91F>Treant</color></link> attacks now heal allies beyond max HP.
+Homeschooling  king KingOfProgress: All currently active plots gain <color=#F08842>+1</color> level.
+Horticulture  king KingOfNature: <link="Building_Forest|0"><color=#00E91F>Forests</color></link> now give an extra <color=#00E91F>+2%</color> HP per effect.
+Imperialism  king JackOfChaos: Unlocks all remaining plots.
+Implication  king KingOfBlood: <color=#FF0000>Doubles</color> the maximum quantity of <link="Building_Ziggurat|32"><color=#FF0000>Pagoda</color></link>'s summoned Ghosts.
+Imports  king All_Kings: Replaces your hand with one random card of each of the 9 kings.
+Invisibility  king JackOfRainbow: Ranged <color=#FF61AD>troops</color> no longer take damage but also no longer stop enemies.
+IronFist  king All_Kings: <color=#51EBB3>Doubles</color> critical damage.
+Journeymen  king No_King: Policy_Journeymen_Desc
+Jumpstart  king KingOfProgress: Replaces your hand with <color=#F08842>+3</color> <link="Spell_Overhaul|31"><color=#F08842>Overhauls</color></link> and <color=#F08842>+3</color> <link="Troop_BrokenConcabulator|52"><color=#F08842>Broken Cabulators</color></link>.
+Junkyard  king KingOfProgress: Adds <color=#F08842>9</color> random <color=#F08842>trash</color> cards to your hand.
+Khanate  king KingOfNomads: <color=#78CFDD>Doubles</color> the number of units of your <link="Castle_Warlord|36"><color=#78CFDD>Warlord</color></link>.
+Kintsugi  king KingOfTime: Broken decrees are <color=#F6C3FF>2x</color> more powerful.
+Loan  king All_Kings: Gives you <color=#51EBB3>+9</color> gold multiplied by the year you're in.
+Longtermism  king JackOfRainbow: You can choose <color=#FF61AD>3</color> decrees in the next Royal Council.
+Loophole  king KingOfTime: <color=#F6C3FF>Doubles</color> the number of times <link="Building_Bastion|28"><color=#F6C3FF>Bastion</color></link>'s rifts warp enemies to the backline.
+MagicBricks  king JackOfRainbow: <color=#FF61AD>Towers</color> can now get <color=#FF61AD>enchantments</color>. Gives you <color=#FF61AD>3</color> random compatible <color=#FF61AD>enchantments</color>.
+Mecenate  king KingOfGreed: Gives you <color=#FFCC01>+1</color> <link="Spell_Overinvest|17"><color=#FFCC01>Over-invest</color></link> card for each occupied plot in your kingdom.
+Megaminion  king KingOfTime: <link="Troop_Warper|0"><color=#F6C3FF>Warpers</color></link> now summon giga tanks with <color=#F6C3FF>double</color> HP and Damage.
+MenAtArms  king KingOfNothing: <color=#51EBB3>Doubles</color> the number of units of all your <link="Troop_Soldier|40"><color=#51EBB3>Soldier</color></link> plots.
+MinimumWage  king All_Kings: All plots get <color=#51EBB3>+1%</color> of all stats every year.
+Monopoly  king KingOfStone: <link="Building_Masonry|0"><color=#694D4D>Quarry</color></link> now only buffs one single target. Target is buffed by <color=#694D4D>+9%</color> damage.
+Multiculturalism  king JackOfRainbow: Triggers a Royal Council with exclusive decrees from the other kings.
+Nativism  king KingOfNothing: Gives you <color=#51EBB3>+9</color> gold whenever any King of Nothing card is used.
+Necromancy  king KingOfBlood: <link="Building_Cemetery_name|0"><color=#FF0000>Cemetery</color></link> now adds <color=#FF0000>+1</color> unit to all adjacent <color=#FF0000>troops</color> every year.
+Nettle  king No_King: Policy_Nettle_Desc
+Oddity  king JackOfRainbow: Gives you an extra completely random card every odd year.
+Outsourcing  king All_Kings: Receive <color=#51EBB3>+9</color> free re-rolls.
+Overgrowth  king KingOfNature: <color=#00E91F>Doubles</color> the root quantity of all <link="Building_Orchard|33"><color=#00E91F>Orchards</color></link>.
+Payroll  king JackOfRainbow: Your first re-roll in every encounter gives you <color=#FF61AD>+10</color> gold instead of taking it.
+Perforation  king KingOfStone: <link="Troop_Balista|0"><color=#694D4D>Ballista</color></link> projectiles deal <color=#694D4D>10x</color> more damage to the first target they hit.
+Pillage  king KingOfNomads: The effect of all plot destroying cards is applied <color=#78CFDD>+1</color> time.
+Plunder  king No_King: Policy_Plunder_Desc
+Polemology  king KingOfSpells: <link="Troop_Warlock|0"><color=#726EFC>Warlock</color></link>'s passive effect is applied <color=#726EFC>+1</color> time whenever a <color=#726EFC>tome</color> is used.
+Populate  king KingOfNature: Whenever any unit is added to any plot, adds <color=#00E91F>+1</color> extra unit.
+PowerGrid  king KingOfTime: All current and future <link="Building_Amplifier|23"><color=#F6C3FF>Amplifiers</color></link> automatically level up once. 
+PrimeMeat  king KingOfBlood: <link="Building_Mangler|0"><color=#FF0000>Mangler</color></link> now summons <color=#FF0000>+1</color> <link="Troop_MeatTroll|27"><color=#FF0000>meat troll</color></link> per shot.
+Proliferation  king KingOfProgress: <link="Building_Converter|0"><color=#F08842>Converter</color></link> now summons <color=#F08842>+1</color> Rat per conversion.
+Purification  king KingOfSpells: Adds an <link="Spell_Offering|8"><color=#726EFC>Offering</color></link> card to your hand for each card of another king in your kingdom.
+Rambo  king KingOfProgress: <link="Troop_Executioner|0"><color=#F08842>Executioners</color></link> now shoot <color=#F08842>+1</color> enemy at once.
+Rapine  king All_Kings: In the next battle, every enemy you kill gives you +1 gold.
+RareGoods  king JackOfRainbow: Every merchant shop always sells one rainbow card.
+Rebirth  king All_Kings: Gives you <color=#51EBB3>+3</color> lives.
+Rebound  king JackOfRainbow: Whenever you get to 0 gold, gives you <color=#FF61AD>+99</color> gold.
+Refraction  king JackOfRainbow: Replaces your cards in hand with random Rainbow cards.
+Relics  king JackOfRainbow: All treasure chests are turned into rainbow chests.
+Repurpose  king KingOfProgress: <color=#F08842>Trash</color> cards thrown into the pit trigger any pit effects <color=#F08842>+1</color> time.
+Resilience  king All_Kings: <color=#51EBB3>Doubles</color> the maximum HP of all <color=#51EBB3>troops</color>.
+Revitalize  king KingOfNature: <color=#00E91F>Doubles</color> every heal effect you receive.
+Ritual  king JackOfChaos: All your <color=#EAB6B6>troops</color> are turned into <link="Troop_Demon|32"><color=#EAB6B6>demons</color></link> with ranged piercing attacks. Current stats are maintained.
+Sabotage  king JackOfChaos: Makes all enemies move <color=#EAB6B6>50%</color> slower.
+Salvage  king KingOfGreed: Cards thrown into the pit give you <color=#FFCC01>triple</color> gold.
+Scimitar  king KingOfGreed: <link="Troop_Thief|0"><color=#FFCC01>Thief</color></link> attacks are always critical strikes.
+Scopes  king No_King: Policy_Scopes_Desc
+Sectarism  king JackOfRainbow: All future decree options are exclusively from your own king. Triggers a new decree event right now.
+Servitude  king KingOfGreed: Mercenaries no longer get fired.
+Settlement  king KingOfNomads: All new <color=#78CFDD>troops</color> and <color=#78CFDD>towers</color> placed on empty plots start with <color=#78CFDD>triple</color> stats.
+Shuffle  king JackOfChaos: Scrambles all your plot locations. All plots gain <color=#EAB6B6>+99%</color> to all stats.
+SmithTower  king KingOfNothing: <link="Building_ScoutTower|0"><color=#51EBB3>Scout Towers</color></link> now give <color=#51EBB3>+2%</color> damage to adjacent plots and <link="Building_Blacksmith|58"><color=#51EBB3>Blacksmiths</color></link> now shoot arrow projectiles.
+Smithy  king KingOfNomads: <color=#78CFDD>Doubles</color> <link="Spell_Swords|8"><color=#78CFDD>Swords</color></link> and <link="Spell_Shields|19"><color=#78CFDD>Shields</color></link> effects.
+Solitude  king No_King: Policy_Solitude_Desc
+Speculation  king KingOfGreed: <link="Building_Vault|0"><color=#FFCC01>Vaults</color></link>' level cap is now <color=#FFCC01>99</color>.
+Spikes  king All_Kings: Every time enemies attack your units, those enemies gain <color=#51EBB3>+1</color> poison stack.
+Spiremania  king KingOfSpells: <color=#726EFC>Doubles</color> the amount of healing rays of your <link="Building_Spire|43"><color=#726EFC>Spires</color></link>.
+Splicing  king KingOfProgress: <color=#F08842>Doubles</color> the level of all active <link="Troop_LabRat|32"><color=#F08842>Lab Rats</color></link>.
+Splurge  king JackOfRainbow: Spends all your current gold. <color=#FF61AD>Triples</color> the <color=#FF61AD>base</color> gold you get every year.
+Supplies  king All_Kings: Replaces your hand with one copy of each of your king's cards.
+Swiftfire  king All_Kings: Increases the attack speed of your <color=#51EBB3>towers</color> by <color=#51EBB3>+50%</color>.
+Tempest  king KingOfSpells: <color=#726EFC>Doubles</color> the attack speed of your <link="Building_Citadel|33"><color=#726EFC>Citadel</color></link>'s lightning bolts.
+Towerdome  king KingOfStone: <link="Building_Stronghold|0"><color=#694D4D>Stronghold</color></link> can now build <color=#694D4D>towers</color> twice as fast.
+Transcendence  king JackOfChaos: Your <color=#EAB6B6>base</color> now has no max level.
+Transmutation  king KingOfBlood: All active <color=#FF0000>troops</color> become <link="Troop_Imp|25"><color=#FF0000>Imps</color></link> with twice as many units.
+TravelBoots  king KingOfNomads: <link="Spell_Migration|0"><color=#78CFDD>Migration</color></link> is now triggered <color=#78CFDD>+1</color> time per use.
+Twinshot  king KingOfNothing: <color=#51EBB3>Doubles</color> the number of arrows shot by <link="Troop_Archer|37"><color=#51EBB3>Archers</color></link> per hit.
+Ultragravity  king KingOfProgress: <color=#F08842>Doubles</color> the attack range of your <link="Building_Mothership|33"><color=#F08842>Mothership</color></link>.
+Upcycling  king All_Kings: Gets <color=#51EBB3>+1</color> <color=#51EBB3>Trash</color> card whenever a plot is destroyed.
+Venom  king All_Kings: Every poison effect is now applied twice.
+WarHorns  king All_Kings: Summons are <color=#51EBB3>+50%</color> stronger.
+Weakspot  king All_Kings: Frozen, stunned, or poisoned units take <color=#51EBB3>+50%</color> damage.
+Wilderness  king KingOfNature: Unlocks <color=#00E91F>3</color> new random plots, with level <color=#00E91F>3</color> <link="Building_Forest|51"><color=#00E91F>Forests</color></link> on each of them.
+WishingWell  king JackOfRainbow: Gives you <color=#FF61AD>3</color> copies of the next card you throw into the pit.
+Witchcraft  king JackOfChaos: Each <color=#EAB6B6>enchantment</color> you place on a unit generates <color=#EAB6B6>+3</color> extra stacks.
+Witchdoctor  king KingOfSpells: <link="Troop_Shaman|0"><color=#726EFC>Shamans</color></link> now also increase target's HP, based on their HP.
+Wormhole  king KingOfTime: <link="Building_Portal|0"><color=#F6C3FF>Portals</color></link> now travel <color=#F6C3FF>+1</color> year back in time.
+Yield  king JackOfRainbow: Gives you <color=#FF61AD>+9%</color> of your current gold every year.
+Diplomacy  king No_King: Policy_Diplomacy_Desc
+Infinitykeep  king No_King: Policy_Infinitykeep_desc
+Marketplace  king No_King: Policy_Marketplace_desc
+Providence  king No_King: Policy_Providence_Desc
+Qualification  king No_King: Policy_Qualification_Desc
+Reinforce  king No_King: Policy_Reinforce_desc

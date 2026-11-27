@@ -212,7 +212,9 @@ namespace NineKings
                     }
 
                     text.Append('\n');
-                    text.Append(policy.GetType().Name);
+                    text.Append(PolicyFilter.ClassName(policy));
+                    text.Append("  king ");
+                    text.Append(policy.Owner.ToString());
                     text.Append(": ");
                     text.Append(description ?? "");
                 }

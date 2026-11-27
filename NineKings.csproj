@@ -97,6 +97,9 @@
           DestinationFolder="$(GamePath)\BepInEx\plugins\"
           Condition="Exists('$(TargetDir)$(TargetName).pdb')"
           SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)GameMod.yaml"
+          DestinationFiles="$(GamePath)\BepInEx\plugins\GameMod.yaml"
+          Condition="Exists('$(MSBuildThisFileDirectory)GameMod.yaml') and !Exists('$(GamePath)\BepInEx\plugins\GameMod.yaml')" />
     <Message Importance="high" Text="Copied $(TargetFileName) to $(GamePath)\BepInEx\plugins\" />
   </Target>
 

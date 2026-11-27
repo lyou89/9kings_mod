@@ -1,0 +1,5 @@
+# Subclass names of policies whose king is All_Kings.
+# These are kept, then every policy that is not All_Kings is added.
+# An empty list leaves Policy.GetAll and Policy.GetRandom on the full list.
+All_Kings_Policies:
+  - Rebirth

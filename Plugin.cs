@@ -1,7 +1,10 @@
+using System.IO;
+using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
+using HarmonyLib;
 
 namespace NineKings
 {
@@ -26,6 +29,10 @@ namespace NineKings
                 "ShowPanel",
                 true,
                 "Show the troop roster inside the game. Left Alt toggles this.");
+
+            string pluginDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+            PolicyFilter.Load(Path.Combine(pluginDirectory, "GameMod.yaml"));
+            new Harmony(PluginInfo.PLUGIN_GUID).PatchAll(typeof(NineKingsPlugin).Assembly);
 
             AddComponent<TroopPanel>();
             Log.LogInfo($"Plugin {PluginInfo.PLUGIN_GUID} is loaded!");
