@@ -97,10 +97,16 @@
           DestinationFolder="$(GamePath)\BepInEx\plugins\"
           Condition="Exists('$(TargetDir)$(TargetName).pdb')"
           SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(MSBuildThisFileDirectory)GameMod.yaml"
-          DestinationFiles="$(GamePath)\BepInEx\plugins\GameMod.yaml"
-          Condition="Exists('$(MSBuildThisFileDirectory)GameMod.yaml') and !Exists('$(GamePath)\BepInEx\plugins\GameMod.yaml')" />
+    <PropertyGroup>
+      <_GameModSource>$(MSBuildThisFileDirectory)GameMod.yaml</_GameModSource>
+      <_GameModDest>$(GamePath)\BepInEx\plugins\GameMod.yaml</_GameModDest>
+      <_CopyGameMod Condition="Exists('$(_GameModSource)') and $([System.IO.File]::GetLastWriteTime('$(_GameModSource)').Ticks) &gt; $([System.IO.File]::GetLastWriteTime('$(_GameModDest)').Ticks)">true</_CopyGameMod>
+    </PropertyGroup>
+    <Copy SourceFiles="$(_GameModSource)"
+          DestinationFiles="$(_GameModDest)"
+          Condition="'$(_CopyGameMod)' == 'true'" />
     <Message Importance="high" Text="Copied $(TargetFileName) to $(GamePath)\BepInEx\plugins\" />
+    <Message Importance="high" Condition="'$(_CopyGameMod)' == 'true'" Text="Copied GameMod.yaml to $(GamePath)\BepInEx\plugins\" />
   </Target>
 
   <Target Name="DeployToGame" AfterTargets="Build" DependsOnTargets="copy_dll" />
