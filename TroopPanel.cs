@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using Core;
 using Core.Entities;
@@ -294,8 +295,30 @@ namespace NineKings
                 text.Append(store.DefaultSpecialChance.ToString(CultureInfo.InvariantCulture));
                 text.Append(')');
 
-                store.DefaultChaosChance = 5.0f;
-                store.DefaultSpecialChance = 5.0f;
+                store.DefaultSpecialChance = BitConverter.Int32BitsToSingle(0x40555555);
+                store.DefaultChaosChance = BitConverter.Int32BitsToSingle(0x402AAAAA);
+
+                text = new StringBuilder();
+                text.Append("PolicyStoreSO ");
+                text.Append(store.name);
+                text.Append(" changed to (");
+                text.Append("default chaos chance = ");
+                text.Append(store.DefaultChaosChance.ToString(CultureInfo.InvariantCulture));
+                text.Append(", default special chance per policy = ");
+                text.Append(store.DefaultSpecialChance.ToString(CultureInfo.InvariantCulture));
+                text.Append(')');
+
+                IntPtr fieldAddress = store.Pointer + 0x18;
+                byte[] raw = new byte[8];
+                Marshal.Copy(fieldAddress, raw, 0, raw.Length);
+                text.Append(" bytes ");
+                text.Append(fieldAddress.ToString("X"));
+                text.Append(':');
+                for (int b = 0; b < raw.Length; b++)
+                {
+                    text.Append(' ');
+                    text.Append(raw[b].ToString("X2", CultureInfo.InvariantCulture));
+                }
 
                 NineKingsPlugin.LogSource?.LogInfo(text.ToString());
             }
