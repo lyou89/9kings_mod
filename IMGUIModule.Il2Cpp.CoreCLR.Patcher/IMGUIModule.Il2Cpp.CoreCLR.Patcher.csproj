@@ -1,0 +1,77 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <RootNamespace>IMGUIModule.Il2Cpp.CoreCLR</RootNamespace>
+    <AssemblyName>IMGUIModule.Il2Cpp.CoreCLR.Patcher</AssemblyName>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GameName>9 Kings</GameName>
+    <GameDataDir>9Kings_Data</GameDataDir>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Path1>$(HOME)\.local\share\Steam\steamapps\common\$(GameName)</Path1>
+    <Path2>C:\Program Files (x86)\Steam\steamapps\common\$(GameName)</Path2>
+    <Path3>D:\Games\$(GameName)</Path3>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <GamePath Condition="Exists('$(Path1)')">$(Path1)</GamePath>
+    <GamePath Condition="'$(GamePath)' == '' and Exists('$(Path2)')">$(Path2)</GamePath>
+    <GamePath Condition="'$(GamePath)' == '' and Exists('$(Path3)')">$(Path3)</GamePath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx.Core">
+      <HintPath>$(GamePath)\BepInEx\core\BepInEx.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx.Preloader.Core">
+      <HintPath>$(GamePath)\BepInEx\core\BepInEx.Preloader.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MonoMod.RuntimeDetour">
+      <HintPath>$(GamePath)\BepInEx\core\MonoMod.RuntimeDetour.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Runtime">
+      <HintPath>$(GamePath)\BepInEx\core\Il2CppInterop.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2Cppmscorlib">
+      <HintPath>$(GamePath)\BepInEx\interop\Il2Cppmscorlib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(GamePath)\BepInEx\interop\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(GamePath)\BepInEx\interop\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="copy_patcher">
+    <Error Condition="!Exists('$(TargetPath)')"
+           Text="The patcher has not been built. Run: dotnet build IMGUIModule.Il2Cpp.CoreCLR.Patcher -c Debug" />
+    <Error Condition="'$(GamePath)' == ''"
+           Text="9 Kings was not found. Pass GamePath if it is installed somewhere else." />
+    <MakeDir Directories="$(GamePath)\BepInEx\patchers" />
+    <Copy SourceFiles="$(TargetPath)"
+          DestinationFolder="$(GamePath)\BepInEx\patchers\"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(TargetDir)$(TargetName).pdb"
+          DestinationFolder="$(GamePath)\BepInEx\patchers\"
+          Condition="Exists('$(TargetDir)$(TargetName).pdb')"
+          SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="Copied $(TargetFileName) to $(GamePath)\BepInEx\patchers\" />
+  </Target>
+
+  <Target Name="DeployToGame" AfterTargets="Build" DependsOnTargets="copy_patcher" />
+</Project>
