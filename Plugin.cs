@@ -20,6 +20,7 @@ namespace NineKings
     {
         internal static ManualLogSource LogSource { get; private set; }
         internal static ConfigEntry<bool> ShowPanel { get; private set; }
+        internal static ConfigEntry<string> RestoreRound { get; private set; }
 
         public override void Load()
         {
@@ -29,6 +30,11 @@ namespace NineKings
                 "ShowPanel",
                 true,
                 "Show the troop roster inside the game. Left Alt toggles this.");
+            RestoreRound = Config.Bind(
+                "Save",
+                "RestoreRound",
+                "",
+                "Year number F6 restores, such as 9. Empty restores the newest save_round folder.");
 
             string pluginDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
             PolicyFilter.Load(Path.Combine(pluginDirectory, "GameMod.yaml"));

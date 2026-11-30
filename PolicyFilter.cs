@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using IGeneric = Il2CppSystem.Collections.Generic;
 using System.IO;
 using System.Text;
 using Core;
+using GameplayInterface;
 using HarmonyLib;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
@@ -18,6 +20,7 @@ namespace NineKings
         private static bool _applying;
         private static List<string> _allKingsPolicies = new List<string>();
         private static List<string> _highPctNames = new List<string>();
+        private static List<string> _goodPolicies = new List<string>();
         private static string[] _order = Array.Empty<string>();
         private static Policy[] _chosen = Array.Empty<Policy>();
         private static Policy[] _highPct = Array.Empty<Policy>();
@@ -48,6 +51,7 @@ namespace NineKings
 
             _allKingsPolicies = names;
             _highPctNames = ReadList(yaml, "High_Pct_Policies") ?? new List<string>();
+            _goodPolicies = ReadList(yaml, "Good_Policies") ?? new List<string>();
             _active = true;
             NineKingsPlugin.LogSource?.LogInfo(
                 $"Policy filter loaded {names.Count.ToString()} All_Kings name(s) and {_highPctNames.Count.ToString()} High_Pct name(s) from {path}. GetRandom gives the High_Pct names a 1/5 chance, split evenly.");
@@ -55,6 +59,9 @@ namespace NineKings
 
         internal static string ClassName(Policy policy)
         {
+            if (policy == null)
+                return "NullPolicy";
+
             IntPtr klass = IL2CPP.il2cpp_object_get_class(policy.Pointer);
             string name = IL2CPP.il2cpp_class_get_name_(klass);
             return string.IsNullOrEmpty(name) ? "Policy" : name;
@@ -328,21 +335,83 @@ namespace NineKings
             return hash < 0 ? line : line.Substring(0, hash);
         }
 
-        [HarmonyPatch(typeof(Policy), nameof(Policy.GetAll))]
-        private static class GetAllPatch
+        // [HarmonyPatch(typeof(Policy), nameof(Policy.GetAll))]
+        // private static class GetAllPatch
+        // {
+        //     private static void Postfix(ref Il2CppReferenceArray<Policy> __result)
+        //     {
+        //         Apply(ref __result);
+        //     }
+        // }
+
+        // [HarmonyPatch(typeof(Policy), nameof(Policy.GetRandom))]
+        // private static class GetRandomPatch
+        // {
+        //     private static void Postfix(ref Policy __result)
+        //     {
+        //         ApplyRandom(ref __result);
+        //     }
+        // }
+
+        private static void selectGoodPolicies(ref IGeneric.List<Policy> pool, string poolName)
         {
-            private static void Postfix(ref Il2CppReferenceArray<Policy> __result)
+            if (pool == null)
             {
-                Apply(ref __result);
+                NineKingsPlugin.LogSource?.LogInfo($"{poolName} is null");
+                return;
+            }
+
+            NineKingsPlugin.LogSource?.LogInfo($"{poolName} count: {pool.Count}");
+            IGeneric.List<Policy> newPool = new IGeneric.List<Policy>(pool.Count);
+            foreach (var policy in pool)
+            {
+                NineKingsPlugin.LogSource?.LogInfo($"{poolName} Policy: {ClassName(policy)}");
+                if (_goodPolicies.Contains(ClassName(policy)))
+                {
+                    newPool.Add(policy);
+                }
+            }
+            if (newPool.Count == 0)
+            {
+                NineKingsPlugin.LogSource?.LogInfo($"No good policies found in {poolName}. Keeping original pool.");
+            }
+            else {
+                pool = newPool;
             }
         }
 
-        [HarmonyPatch(typeof(Policy), nameof(Policy.GetRandom))]
-        private static class GetRandomPatch
+        [HarmonyPatch(typeof(GameplayUI_PolicyView), "SelectPolicies")]
+        private static class KingTotalXP
         {
-            private static void Postfix(ref Policy __result)
+            private static void Prefix(
+                ref int amountToCreate,
+                ref IGeneric.List<Policy> primaryPool,
+                ref IGeneric.List<Policy> fallbackPool,
+                ref IGeneric.List<Policy> forcedKingPool,
+                ref IGeneric.List<Policy> rainbowSpecialPool,
+                ref IGeneric.List<Policy> chaosSpecialPool,
+                ref bool repeatPrimaryPool
+            )
             {
-                ApplyRandom(ref __result);
+                // Log the parameters to the log
+                NineKingsPlugin.LogSource?.LogInfo($"SelectPolicies called with amountToCreate: {amountToCreate}repeatPrimaryPool: {repeatPrimaryPool}");
+
+                // Log the primaryPool contents to the log
+                selectGoodPolicies(ref primaryPool, "PrimaryPool");
+
+                // Log the fallbackPool contents to the log
+                selectGoodPolicies(ref fallbackPool, "FallbackPool");
+
+                // Log the forcedKingPool contents to the log
+                selectGoodPolicies(ref forcedKingPool, "ForcedKingPool");
+
+                // Log the rainbowSpecialPool contents to the log
+                selectGoodPolicies(ref rainbowSpecialPool, "RainbowSpecialPool");
+
+                // Log the chaosSpecialPool contents to the log
+                selectGoodPolicies(ref chaosSpecialPool, "ChaosSpecialPool");
+
+                amountToCreate = 9;
             }
         }
     }

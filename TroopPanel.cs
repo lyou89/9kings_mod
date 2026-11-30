@@ -1,14 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using Core;
 using Core.Entities;
 using Core.Itens;
+using Gameplay;
 using Policies;
 using UnityEngine;
 using UnityEngine.UI;
+
+using Il2CppInterop.Runtime;
 
 namespace NineKings
 {
@@ -30,6 +35,7 @@ namespace NineKings
         private bool _poolsWarned;
         private readonly HashSet<IntPtr> _loggedPools = new HashSet<IntPtr>();
         private int _snapWave = int.MinValue;
+        private int _archivedWave = int.MinValue;
         private bool _snapLocked;
         private int _bestUnits;
         private int _lastSeenUnits = -1;
@@ -53,6 +59,9 @@ namespace NineKings
 
             if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.F11))
                 KillEnemyTroops();
+
+            if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.F6))
+                RestoreLatestRound();
 
             if (Time.unscaledTime < _nextRefresh)
                 return;
@@ -335,6 +344,11 @@ namespace NineKings
                 _stableTicks = 0;
                 _initialAllies = null;
                 _initialEnemies = null;
+                if (_archivedWave != data.Wave)
+                {
+                    _archivedWave = data.Wave;
+                    ArchiveRound(data.Wave);
+                }
             }
 
             if (_snapLocked)
@@ -366,6 +380,147 @@ namespace NineKings
                 _snapLocked = true;
             if (!wasLocked && _snapLocked)
                 LogWaveEnemies();
+        }
+
+        private static string BepInExDirectory()
+        {
+            string plugins = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+            return Path.GetDirectoryName(plugins);
+        }
+
+        private static string[] SnapshotPaths()
+        {
+            try
+            {
+                return new[]
+                {
+                    GameSnapshotFiles.DefaultSnapshotPath,
+                    GameSnapshotFiles.BackupSnapshotPath
+                };
+            }
+            catch (Exception)
+            {
+                string root = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    "AppData",
+                    "LocalLow",
+                    "SadSocket",
+                    "9Kings");
+                return new[]
+                {
+                    Path.Combine(root, "GameSnapshot.json"),
+                    Path.Combine(root, "GameSnapshot.backup.json")
+                };
+            }
+        }
+
+        private static void ArchiveRound(int wave)
+        {
+            try
+            {
+                string directory = Path.Combine(
+                    BepInExDirectory(),
+                    "save_round_" + wave.ToString(CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(directory);
+                int copied = 0;
+                string[] sources = SnapshotPaths();
+                for (int i = 0; i < sources.Length; i++)
+                {
+                    string source = sources[i];
+                    if (string.IsNullOrEmpty(source) || !File.Exists(source))
+                        continue;
+
+                    File.Copy(source, Path.Combine(directory, Path.GetFileName(source)), true);
+                    copied++;
+                }
+
+                NineKingsPlugin.LogSource?.LogInfo($"Year {wave.ToString(CultureInfo.InvariantCulture)} save copied ({copied.ToString(CultureInfo.InvariantCulture)} files) to {directory}");
+            }
+            catch (Exception ex)
+            {
+                NineKingsPlugin.LogSource?.LogWarning($"Year {wave.ToString(CultureInfo.InvariantCulture)} save copy failed: {ex.Message}");
+            }
+        }
+
+        private static void RestoreLatestRound()
+        {
+            try
+            {
+                string root = BepInExDirectory();
+                if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
+                {
+                    NineKingsPlugin.LogSource?.LogWarning("F6 restore failed: BepInEx directory was not found.");
+                    return;
+                }
+
+                string latest = null;
+                string requested = NineKingsPlugin.RestoreRound?.Value?.Trim();
+                if (!string.IsNullOrEmpty(requested))
+                {
+                    int wave;
+                    if (!int.TryParse(requested, NumberStyles.Integer, CultureInfo.InvariantCulture, out wave))
+                    {
+                        NineKingsPlugin.LogSource?.LogWarning($"F6 restore failed: RestoreRound '{requested}' is not a year number.");
+                        return;
+                    }
+
+                    latest = Path.Combine(root, "save_round_" + wave.ToString(CultureInfo.InvariantCulture));
+                    if (!File.Exists(Path.Combine(latest, "GameSnapshot.json")))
+                    {
+                        NineKingsPlugin.LogSource?.LogWarning($"F6 restore failed: {latest} has no GameSnapshot.json.");
+                        return;
+                    }
+                }
+                else
+                {
+                    DateTime latestWrite = DateTime.MinValue;
+                    string[] dirs = Directory.GetDirectories(root, "save_round_*");
+                    for (int i = 0; i < dirs.Length; i++)
+                    {
+                        string marker = Path.Combine(dirs[i], "GameSnapshot.json");
+                        if (!File.Exists(marker))
+                            continue;
+
+                        DateTime write = File.GetLastWriteTimeUtc(marker);
+                        if (latest == null || write > latestWrite)
+                        {
+                            latest = dirs[i];
+                            latestWrite = write;
+                        }
+                    }
+                }
+
+                if (latest == null)
+                {
+                    NineKingsPlugin.LogSource?.LogWarning("F6 restore failed: no save_round directory contains GameSnapshot.json.");
+                    return;
+                }
+
+                string[] targets = SnapshotPaths();
+                int copied = 0;
+                for (int i = 0; i < targets.Length; i++)
+                {
+                    string target = targets[i];
+                    if (string.IsNullOrEmpty(target))
+                        continue;
+
+                    string source = Path.Combine(latest, Path.GetFileName(target));
+                    if (!File.Exists(source))
+                        continue;
+
+                    string parent = Path.GetDirectoryName(target);
+                    if (!string.IsNullOrEmpty(parent))
+                        Directory.CreateDirectory(parent);
+                    File.Copy(source, target, true);
+                    copied++;
+                }
+
+                NineKingsPlugin.LogSource?.LogInfo($"F6 restored {Path.GetFileName(latest)} over the current save ({copied.ToString(CultureInfo.InvariantCulture)} files).");
+            }
+            catch (Exception ex)
+            {
+                NineKingsPlugin.LogSource?.LogWarning($"F6 restore failed: {ex.Message}");
+            }
         }
 
         private void LogWaveEnemies()
@@ -578,6 +733,14 @@ namespace NineKings
             return Math.Max(troop.CurrentHP, 0d);
         }
 
+        internal static string TroopName(Troop troop)
+        {
+            IntPtr klass = IL2CPP.il2cpp_object_get_class(troop.Pointer);
+            string name = IL2CPP.il2cpp_class_get_name_(klass);
+            return string.IsNullOrEmpty(name) ? "Troop" : name;
+        }
+
+
         private static string TroopLabel(Troop troop)
         {
             string name = null;
@@ -594,7 +757,7 @@ namespace NineKings
             }
 
             if (string.IsNullOrWhiteSpace(name))
-                name = troop.GetType().Name;
+                name = TroopName(troop);
 
             if (name.StartsWith("Troop_", StringComparison.Ordinal))
                 name = name.Substring("Troop_".Length);
@@ -669,10 +832,10 @@ namespace NineKings
             text.Append(FormatStat(named.Move / samples));
             text.Append("  alive x");
             text.Append((alive == null ? 0 : alive.Count).ToString(CultureInfo.InvariantCulture));
-            text.Append("  maxhp ");
-            text.Append(FormatHp(initial == null ? 0d : initial.MaxHp));
-            text.Append("  hp ");
-            text.Append(FormatHp(alive == null ? 0d : alive.CurrentHp));
+            text.Append("  avghp_init ");
+            text.Append(FormatHp(initial == null ? 0d : initial.MaxHp / Math.Max(initial.Samples, 1)));
+            text.Append("  avghp ");
+            text.Append(FormatHp(alive == null ? 0d : alive.CurrentHp / samples));
             text.Append('\n');
         }
 

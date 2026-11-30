@@ -9,3 +9,17 @@ High_Pct_Policies:
   - Yield
   - Sabotage
   - MagicBricks
+
+Good_Policies:
+  - Rebirth
+  - Yield
+  - Sabotage
+  - MagicBricks
+  - Freshmen
+  - Twinshot
+  - Development
+  - Armory
+  - SmithTower
+  - Agronomy
+  - Oddity
+  - Longtermism

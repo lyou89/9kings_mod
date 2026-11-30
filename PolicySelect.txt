@@ -1,0 +1,111 @@
+using GameplayInterface;
+using HarmonyLib;
+using Il2CppSystem.Collections.Generic;
+using Policies;
+
+using Il2CppInterop.Runtime;
+using System;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+
+namespace NineKings
+{
+    internal static class PolicySelect
+    {
+        internal static string ClassName(Policy policy)
+        {
+            if (policy == null)
+            {
+                return "null";
+            }
+            IntPtr klass = IL2CPP.il2cpp_object_get_class(policy.Pointer);
+            string name = IL2CPP.il2cpp_class_get_name_(klass);
+            return string.IsNullOrEmpty(name) ? "Policy" : name;
+        }
+
+        [HarmonyPatch(typeof(GameplayUI_PolicyView), "SelectPolicies")]
+        private static class KingTotalXP
+        {
+            private static void Prefix(
+                ref int amountToCreate,
+                ref List<Policy> primaryPool,
+                ref List<Policy> fallbackPool,
+                ref List<Policy> forcedKingPool,
+                ref List<Policy> rainbowSpecialPool,
+                ref List<Policy> chaosSpecialPool,
+                ref bool repeatPrimaryPool
+            )
+            {
+                // Log the parameters to the log
+                NineKingsPlugin.LogSource?.LogInfo($"SelectPolicies called with amountToCreate: {amountToCreate}repeatPrimaryPool: {repeatPrimaryPool}");
+
+                // Log the primaryPool contents to the log
+                if (primaryPool == null)
+                {
+                    NineKingsPlugin.LogSource?.LogInfo("PrimaryPool is null");
+                }
+                else
+                {
+                    NineKingsPlugin.LogSource?.LogInfo($"PrimaryPool count: {primaryPool.Count}");
+                    foreach (var policy in primaryPool)
+                    {
+                        NineKingsPlugin.LogSource?.LogInfo($"PrimaryPool Policy: {ClassName(policy)}");
+                    }
+                }
+                // Log the fallbackPool contents to the log
+                if (fallbackPool == null)
+                {
+                    NineKingsPlugin.LogSource?.LogInfo("FallbackPool is null");
+                }
+                else
+                {
+                    NineKingsPlugin.LogSource?.LogInfo($"FallbackPool count: {fallbackPool.Count}");
+                    foreach (var policy in fallbackPool)
+                    {
+                        NineKingsPlugin.LogSource?.LogInfo($"FallbackPool Policy: {ClassName(policy)}");
+                    }
+                }
+                // Log the forcedKingPool contents to the log
+                if (forcedKingPool == null)
+                {
+                    NineKingsPlugin.LogSource?.LogInfo("ForcedKingPool is null");
+                }
+                else
+                {
+                    NineKingsPlugin.LogSource?.LogInfo($"ForcedKingPool count: {forcedKingPool.Count}");
+                    foreach (var policy in forcedKingPool)
+                    {
+                        NineKingsPlugin.LogSource?.LogInfo($"ForcedKingPool Policy: {ClassName(policy)}");
+                    }
+                }
+                // Log the rainbowSpecialPool contents to the log
+                if (rainbowSpecialPool == null)
+                {
+                    NineKingsPlugin.LogSource?.LogInfo("RainbowSpecialPool is null");
+                }
+                else
+                {
+                    NineKingsPlugin.LogSource?.LogInfo($"RainbowSpecialPool count: {rainbowSpecialPool.Count}");
+                    foreach (var policy in rainbowSpecialPool)
+                    {
+                        NineKingsPlugin.LogSource?.LogInfo($"RainbowSpecialPool Policy: {ClassName(policy)}");
+                    }
+                }
+                // Log the chaosSpecialPool contents to the log
+                if (chaosSpecialPool == null)
+                {
+                    NineKingsPlugin.LogSource?.LogInfo("ChaosSpecialPool is null");
+                }
+                else
+                {
+                    NineKingsPlugin.LogSource?.LogInfo($"ChaosSpecialPool count: {chaosSpecialPool.Count}");
+                    foreach (var policy in chaosSpecialPool)
+                    {
+                        NineKingsPlugin.LogSource?.LogInfo($"ChaosSpecialPool Policy: {ClassName(policy)}");
+                    }
+                }
+
+                amountToCreate = 8;
+            }
+        }
+    }
+}
