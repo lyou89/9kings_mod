@@ -1,4 +1,5 @@
-﻿using Il2CppInterop.Runtime.InteropTypes.Arrays;
+﻿using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using static UnityEngine.GUILayout;
 
@@ -39,6 +40,54 @@ namespace IMGUIModule.Il2Cpp.CoreCLR
         public static int SelectionGrid(int selected, Il2CppReferenceArray<GUIContent> contents, int xCount, GUIStyle style, Il2CppReferenceArray<GUILayoutOption> options)
         {
             return UnityEngine.GUI.SelectionGrid(IMGUIModule.Il2Cpp.CoreCLR.GUIGridSizer.GetRect(contents, xCount, style, options), selected, contents, xCount, style);
+        }
+
+        public static Rect Window(int id, Rect screenRect, UnityEngine.GUI.WindowFunction func, string text, Il2CppReferenceArray<GUILayoutOption> options)
+        {
+            return OpenWindow(id, screenRect, func, new GUIContent(text), UnityEngine.GUI.skin.window, options);
+        }
+
+        // UnityEngine.GUILayout.DoWindow cannot be detoured: its IL references the stripped LayoutedWindow constructor.
+        private static Rect OpenWindow(int id, Rect screenRect, UnityEngine.GUI.WindowFunction func, GUIContent content, GUIStyle style, Il2CppReferenceArray<GUILayoutOption> options)
+        {
+            GUIUtility.CheckOnGUI();
+            LayoutedWindow window = new LayoutedWindow(func, screenRect, options, style);
+            UnityEngine.GUI.WindowFunction callback = DelegateSupport.ConvertDelegate<UnityEngine.GUI.WindowFunction>(new System.Action<int>(window.DoWindow));
+            return UnityEngine.GUI.Window(id, screenRect, callback, content, style);
+        }
+    }
+
+    internal sealed class LayoutedWindow
+    {
+        private readonly UnityEngine.GUI.WindowFunction m_Func;
+        private readonly Rect m_ScreenRect;
+        private readonly Il2CppReferenceArray<GUILayoutOption> m_Options;
+        private readonly GUIStyle m_Style;
+
+        public LayoutedWindow(UnityEngine.GUI.WindowFunction func, Rect screenRect, Il2CppReferenceArray<GUILayoutOption> options, GUIStyle style)
+        {
+            m_Func = func;
+            m_ScreenRect = screenRect;
+            m_Options = options;
+            m_Style = style;
+        }
+
+        public void DoWindow(int windowID)
+        {
+            UnityEngine.GUILayoutGroup group = GUILayoutUtility.current.topLevel;
+            if (Event.current.type == EventType.Layout)
+            {
+                group.resetCoords = true;
+                group.rect = m_ScreenRect;
+                if (m_Options != null)
+                    group.ApplyOptions(m_Options);
+                group.isWindow = true;
+                group.windowID = windowID;
+                group.style = m_Style;
+            }
+            else
+                group.ResetCursor();
+            m_Func.Invoke(windowID);
         }
     }
 

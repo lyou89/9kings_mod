@@ -53,8 +53,25 @@ namespace IMGUIModule.Il2Cpp.CoreCLR
                     log.LogWarning("No " + original.Name + "." + to.Name + " match for the replacement.");
                     continue;
                 }
-                Detours.Add(new Detour(from, to));
-                log.LogInfo("Detoured " + original.Name + "." + to.Name);
+                try
+                {
+                    Detours.Add(new Detour(from, to));
+                    log.LogInfo("Detoured " + original.Name + "." + to.Name);
+                }
+                catch (Exception ex)
+                {
+                    // DoWindow's IL still references the stripped LayoutedWindow constructor, so MonoMod cannot copy it.
+                    try
+                    {
+                        NativeDetourConfig config = new NativeDetourConfig { SkipILCopy = true };
+                        Detours.Add(new NativeDetour(from, to, config));
+                        log.LogInfo("Detoured " + original.Name + "." + to.Name + " without copying the original.");
+                    }
+                    catch (Exception fallback)
+                    {
+                        log.LogError("Failed to detour " + original.Name + "." + to.Name + ": " + ex.Message + " | " + fallback);
+                    }
+                }
             }
         }
     }

@@ -23,6 +23,10 @@
     <GamePath Condition="'$(GamePath)' == '' and Exists('$(Path3)')">$(Path3)</GamePath>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <DefaultItemExcludes>IMGUIModule.Il2Cpp.CoreCLR.Patcher\**</DefaultItemExcludes>
+  </PropertyGroup>
+
   <Target Name="WarnIfBadGamePath" AfterTargets="PrepareForBuild">
     <Warning Condition="'$(GamePath)' == ''"
              Text="No 9 Kings install was detected. Pass it explicitly: dotnet build --property GamePath=&quot;path-to-9-kings&quot;" />

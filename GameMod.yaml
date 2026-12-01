@@ -1,17 +1,10 @@
 # Subclass names of policies whose king is All_Kings.
 # These are kept, then every policy that is not All_Kings is added.
 # An empty list leaves Policy.GetAll and Policy.GetRandom on the full list.
-All_Kings_Policies:
+Good_All_Kings_Policies:
   - Rebirth
 
-# GetRandom returns one of these with probability 1/5, split evenly.
-High_Pct_Policies:
-  - Yield
-  - Sabotage
-  - MagicBricks
-
-Good_Policies:
-  - Rebirth
+Good_Kings_Special_Policies:
   - Yield
   - Sabotage
   - MagicBricks
