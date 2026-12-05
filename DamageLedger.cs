@@ -1,98 +1,36 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
-using System.Runtime.InteropServices;
 using Core.Entities;
+using HarmonyLib;
 using Il2CppInterop.Runtime;
-using MonoMod.RuntimeDetour;
 
 namespace NineKings
 {
     internal static class DamageLedger
     {
-        private const long DamageRva = 0x740260;
-        private const int CurrentHpOffset = 0x58;
-
-        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-        private delegate double DamageFn(
-            IntPtr self,
-            double damage,
-            byte critical,
-            float projectRange,
-            long combustionStacks,
-            IntPtr author,
-            byte castleDamage,
-            long midasStacks,
-            IntPtr hitEffect,
-            IntPtr method);
-
-        [ThreadStatic]
-        private static Stack<double> Before;
+        private const string None = "(none)";
 
         private static readonly object Gate = new object();
+        private static readonly object NameGate = new object();
+        private static readonly Dictionary<IntPtr, Stack<double>> Pending = new Dictionary<IntPtr, Stack<double>>();
+        private static readonly Stack<Stack<double>> Spare = new Stack<Stack<double>>();
         private static readonly Dictionary<Key, double> Sums = new Dictionary<Key, double>();
-        private static DamageFn _hook;
-        private static DamageFn _trampoline;
-        private static unsafe delegate* unmanaged<IntPtr, double, byte, float, long, IntPtr, byte, long, IntPtr, IntPtr, double> _original;
-        private static NativeDetour _detour;
-
-        internal static void Install()
-        {
-            try
-            {
-                FieldInfo field = null;
-                foreach (FieldInfo candidate in typeof(Entity).GetFields(BindingFlags.Static | BindingFlags.NonPublic))
-                {
-                    if (candidate.FieldType == typeof(IntPtr)
-                        && candidate.Name.StartsWith("NativeMethodInfoPtr_Damage_Public_Virtual", StringComparison.Ordinal))
-                    {
-                        field = candidate;
-                        break;
-                    }
-                }
-
-                if (field == null)
-                {
-                    NineKingsPlugin.LogSource?.LogWarning("Entity.Damage has no native method pointer. Damage totals are off.");
-                    return;
-                }
-
-                IntPtr methodInfo = (IntPtr)field.GetValue(null);
-                if (methodInfo == IntPtr.Zero)
-                {
-                    NineKingsPlugin.LogSource?.LogWarning("Entity.Damage method info is empty. Damage totals are off.");
-                    return;
-                }
-
-                IntPtr methodPointer = Marshal.ReadIntPtr(methodInfo);
-                IntPtr module = GetModuleHandle("GameAssembly.dll");
-                long rva = methodPointer.ToInt64() - module.ToInt64();
-                if (rva != DamageRva)
-                {
-                    NineKingsPlugin.LogSource?.LogWarning($"Entity.Damage pointer RVA is {rva:X}, expected {DamageRva:X}. Damage totals are off.");
-                    return;
-                }
-
-                _hook = OnDamage;
-                _detour = new NativeDetour(methodPointer, Marshal.GetFunctionPointerForDelegate(_hook));
-                _trampoline = _detour.GenerateTrampoline<DamageFn>();
-                unsafe
-                {
-                    _original = (delegate* unmanaged<IntPtr, double, byte, float, long, IntPtr, byte, long, IntPtr, IntPtr, double>)Marshal.GetFunctionPointerForDelegate(_trampoline);
-                }
-
-                NineKingsPlugin.LogSource?.LogInfo("Entity.Damage native detour installed.");
-            }
-            catch (Exception ex)
-            {
-                NineKingsPlugin.LogSource?.LogWarning("Entity.Damage detour was not installed: " + ex.Message);
-            }
-        }
+        private static readonly Dictionary<IntPtr, string> ClassLabels = new Dictionary<IntPtr, string>();
 
         internal static void Clear()
         {
+            TroopPanel.ClearLabels();
             lock (Gate)
+            {
+                foreach (Stack<double> stack in Pending.Values)
+                {
+                    stack.Clear();
+                    Spare.Push(stack);
+                }
+
+                Pending.Clear();
                 Sums.Clear();
+            }
         }
 
         internal static void Copy(List<Cell> allies, List<Cell> enemies)
@@ -112,61 +50,43 @@ namespace NineKings
             }
         }
 
-        private static unsafe double OnDamage(
-            IntPtr self,
-            double damage,
-            byte critical,
-            float projectRange,
-            long combustionStacks,
-            IntPtr author,
-            byte castleDamage,
-            long midasStacks,
-            IntPtr hitEffect,
-            IntPtr method)
+        private static void Push(IntPtr pointer, double hp)
         {
-            if (Before == null)
-                Before = new Stack<double>();
-            Before.Push(TryReadHp(self, out double hp) ? hp : double.NaN);
-            try
+            lock (Gate)
             {
-                return _original(self, damage, critical, projectRange, combustionStacks, author, castleDamage, midasStacks, hitEffect, method);
-            }
-            finally
-            {
-                double before = Before.Count == 0 ? double.NaN : Before.Pop();
-                try
+                if (!Pending.TryGetValue(pointer, out Stack<double> stack))
                 {
-                    Record(self, author, before);
+                    stack = Spare.Count > 0 ? Spare.Pop() : new Stack<double>(8);
+                    Pending.Add(pointer, stack);
                 }
-                catch (Exception)
-                {
-                }
+
+                stack.Push(hp);
             }
         }
 
-        private static void Record(IntPtr self, IntPtr author, double before)
+        private static bool TryPop(IntPtr pointer, out double hp)
         {
-            if (double.IsNaN(before) || !TryReadHp(self, out double after))
-                return;
-
-            double removed = before - after;
-            if (removed <= 0d)
-                return;
-
-            Entity receiver = Wrap(self);
-            Entity source = Wrap(author);
-            if (receiver == null || !TrySide(receiver, out bool receiverIsEnemy))
-                return;
-
-            if (source != null)
+            lock (Gate)
             {
-                if (!TrySide(source, out bool authorIsEnemy) || authorIsEnemy == receiverIsEnemy)
-                    return;
-            }
+                hp = 0d;
+                if (!Pending.TryGetValue(pointer, out Stack<double> stack) || stack.Count == 0)
+                    return false;
 
-            string receiverName = Label(receiver);
-            string sourceName = source == null ? "(none)" : Label(source);
-            var key = new Key(receiverIsEnemy, receiverName, sourceName);
+                hp = stack.Pop();
+                if (stack.Count == 0)
+                {
+                    Pending.Remove(pointer);
+                    stack.Clear();
+                    Spare.Push(stack);
+                }
+
+                return true;
+            }
+        }
+
+        private static void Add(bool receiverIsEnemy, string receiver, string author, double removed)
+        {
+            var key = new Key(receiverIsEnemy, receiver, author);
             lock (Gate)
             {
                 Sums.TryGetValue(key, out double total);
@@ -174,26 +94,15 @@ namespace NineKings
             }
         }
 
-        private static Entity Wrap(IntPtr pointer)
+        private static double ReadHp(Entity entity)
         {
-            if (pointer == IntPtr.Zero)
-                return null;
-            return new Entity(pointer);
-        }
-
-        private static bool TryReadHp(IntPtr entity, out double hp)
-        {
-            hp = 0d;
-            if (entity == IntPtr.Zero)
-                return false;
             try
             {
-                hp = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(entity, CurrentHpOffset));
-                return true;
+                return entity.CurrentHP;
             }
             catch (Exception)
             {
-                return false;
+                return double.NaN;
             }
         }
 
@@ -211,7 +120,41 @@ namespace NineKings
             }
         }
 
-        private static string Label(Entity entity)
+        private static string LabelOf(Entity entity)
+        {
+            IntPtr pointer = entity.Pointer;
+            if (TroopPanel.TryCachedLabel(pointer, out string known))
+                return known;
+
+            IntPtr klass = IntPtr.Zero;
+            try
+            {
+                klass = IL2CPP.il2cpp_object_get_class(pointer);
+            }
+            catch (Exception)
+            {
+            }
+
+            if (klass != IntPtr.Zero)
+            {
+                lock (NameGate)
+                {
+                    if (ClassLabels.TryGetValue(klass, out string cached))
+                        return cached;
+                }
+            }
+
+            string built = BuildLabel(entity);
+            if (klass != IntPtr.Zero)
+            {
+                lock (NameGate)
+                    ClassLabels[klass] = built;
+            }
+
+            return built;
+        }
+
+        private static string BuildLabel(Entity entity)
         {
             try
             {
@@ -237,8 +180,38 @@ namespace NineKings
             return "Entity";
         }
 
-        [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = false)]
-        private static extern IntPtr GetModuleHandle(string name);
+        [HarmonyPatch(typeof(Entity), nameof(Entity.Damage))]
+        private static class Patch
+        {
+            private static void Prefix(Entity __instance)
+            {
+                if (__instance == null)
+                    return;
+                Push(__instance.Pointer, ReadHp(__instance));
+            }
+
+            private static void Postfix(Entity __instance, Entity author)
+            {
+                if (__instance == null || !TryPop(__instance.Pointer, out double before) || double.IsNaN(before))
+                    return;
+
+                double after = ReadHp(__instance);
+                if (double.IsNaN(after))
+                    return;
+
+                double removed = before - after;
+                if (removed <= 0d || !TrySide(__instance, out bool receiverIsEnemy))
+                    return;
+
+                if (author != null)
+                {
+                    if (!TrySide(author, out bool authorIsEnemy) || authorIsEnemy == receiverIsEnemy)
+                        return;
+                }
+
+                Add(receiverIsEnemy, LabelOf(__instance), author == null ? None : LabelOf(author), removed);
+            }
+        }
 
         private readonly struct Key : IEquatable<Key>
         {

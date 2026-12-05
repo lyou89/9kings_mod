@@ -44,6 +44,8 @@ namespace NineKings
         private float _savedTimeScale = 1f;
         private SideSummary _initialAllies;
         private SideSummary _initialEnemies;
+        private static readonly object LabelGate = new object();
+        private static readonly Dictionary<IntPtr, string> Labels = new Dictionary<IntPtr, string>();
 
         private void Update()
         {
@@ -680,6 +682,7 @@ namespace NineKings
                     continue;
 
                 string key = TroopLabel(troop);
+                RememberLabel(troop.Pointer, key);
                 if (!rows.TryGetValue(key, out Row row))
                 {
                     // first time we see this troop
@@ -767,6 +770,26 @@ namespace NineKings
         private static bool PanelVisible()
         {
             return NineKingsPlugin.ShowPanel == null || NineKingsPlugin.ShowPanel.Value;
+        }
+
+        internal static void ClearLabels()
+        {
+            lock (LabelGate)
+                Labels.Clear();
+        }
+
+        internal static void RememberLabel(IntPtr pointer, string label)
+        {
+            if (pointer == IntPtr.Zero || string.IsNullOrEmpty(label))
+                return;
+            lock (LabelGate)
+                Labels[pointer] = label;
+        }
+
+        internal static bool TryCachedLabel(IntPtr pointer, out string label)
+        {
+            lock (LabelGate)
+                return Labels.TryGetValue(pointer, out label);
         }
 
         internal static string TroopLabel(Troop troop)
