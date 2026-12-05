@@ -20,6 +20,11 @@ namespace NineKings.DamageWindow
         private static string[] _enemyReceivers = Array.Empty<string>();
         private static string[] _enemyAuthors = Array.Empty<string>();
         private static double[] _enemyAmounts = Array.Empty<double>();
+        private static string _header = "Waiting for a run.    Space pauses";
+        private static string _allyCaption = "Allies";
+        private static string _enemyCaption = "Enemies";
+        private static string[] _allyCells = Array.Empty<string>();
+        private static string[] _enemyCells = Array.Empty<string>();
 
         public static void Start()
         {
@@ -50,7 +55,12 @@ namespace NineKings.DamageWindow
             double[] allyAmounts,
             string[] enemyReceivers,
             string[] enemyAuthors,
-            double[] enemyAmounts)
+            double[] enemyAmounts,
+            string header,
+            string allyCaption,
+            string enemyCaption,
+            string[] allyCells,
+            string[] enemyCells)
         {
             DamageForm form;
             lock (Gate)
@@ -61,6 +71,11 @@ namespace NineKings.DamageWindow
                 _enemyReceivers = enemyReceivers ?? Array.Empty<string>();
                 _enemyAuthors = enemyAuthors ?? Array.Empty<string>();
                 _enemyAmounts = enemyAmounts ?? Array.Empty<double>();
+                _header = header ?? "";
+                _allyCaption = allyCaption ?? "";
+                _enemyCaption = enemyCaption ?? "";
+                _allyCells = allyCells ?? Array.Empty<string>();
+                _enemyCells = enemyCells ?? Array.Empty<string>();
                 form = ReadyForm();
             }
 
@@ -92,7 +107,12 @@ namespace NineKings.DamageWindow
             out double[] allyAmounts,
             out string[] enemyReceivers,
             out string[] enemyAuthors,
-            out double[] enemyAmounts)
+            out double[] enemyAmounts,
+            out string header,
+            out string allyCaption,
+            out string enemyCaption,
+            out string[] allyCells,
+            out string[] enemyCells)
         {
             lock (Gate)
             {
@@ -102,6 +122,11 @@ namespace NineKings.DamageWindow
                 enemyReceivers = _enemyReceivers;
                 enemyAuthors = _enemyAuthors;
                 enemyAmounts = _enemyAmounts;
+                header = _header;
+                allyCaption = _allyCaption;
+                enemyCaption = _enemyCaption;
+                allyCells = _allyCells;
+                enemyCells = _enemyCells;
             }
         }
 
@@ -146,44 +171,58 @@ namespace NineKings.DamageWindow
 
     public sealed class DamageForm : Form
     {
+        private const int GridRowHeight = 22;
+        private const int GridHeaderHeight = 28;
+        private const int AllyRowCount = 7;
+
+        private static readonly string[] RosterHeaders =
+        {
+            "Troop", "x", "atk", "spd", "hits", "dmg", "mov", "alive", "avghp_init", "avghp", "recv"
+        };
+
+        private readonly Label _header = MakeLabel();
+        private readonly Label _allyCaption = MakeLabel();
+        private readonly Label _enemyCaption = MakeLabel();
+        private readonly Label _allyDamageCaption = MakeLabel();
+        private readonly Label _enemyDamageCaption = MakeLabel();
+        private readonly DataGridView _allyRoster = CreateGrid();
+        private readonly DataGridView _enemyRoster = CreateGrid();
         private readonly DataGridView _allies = CreateGrid();
         private readonly DataGridView _enemies = CreateGrid();
+        private readonly TableLayoutPanel _layout;
 
         public DamageForm()
         {
-            Text = "9 Kings damage";
+            Text = "9 Kings";
             StartPosition = FormStartPosition.CenterScreen;
             TopMost = true;
             ShowInTaskbar = true;
-            Width = 1100;
-            Height = 720;
-            MinimumSize = new System.Drawing.Size(640, 360);
+            Width = 1400;
+            Height = 900;
+            MinimumSize = new System.Drawing.Size(900, 480);
+            _allyDamageCaption.Text = "Allies damaged by each enemy type";
+            _enemyDamageCaption.Text = "Enemies damaged by each ally type";
 
-            var layout = new TableLayoutPanel
+            _layout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 4
+                ColumnCount = 2,
+                RowCount = 3
             };
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
-            layout.Controls.Add(new Label
-            {
-                Text = "Allies damaged by each enemy type",
-                AutoSize = true,
-                Padding = new Padding(6, 6, 6, 2)
-            }, 0, 0);
-            layout.Controls.Add(_allies, 0, 1);
-            layout.Controls.Add(new Label
-            {
-                Text = "Enemies damaged by each ally type",
-                AutoSize = true,
-                Padding = new Padding(6, 6, 6, 2)
-            }, 0, 2);
-            layout.Controls.Add(_enemies, 0, 3);
-            Controls.Add(layout);
+            _layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            _layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            _layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            _layout.RowStyles.Add(new RowStyle(SizeType.Absolute, AllyRowHeight()));
+            _layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+            _header.Dock = DockStyle.Fill;
+            _layout.Controls.Add(_header, 0, 0);
+            _layout.SetColumnSpan(_header, 2);
+            _layout.Controls.Add(Quadrant(_allyCaption, _allyRoster), 0, 1);
+            _layout.Controls.Add(Quadrant(_allyDamageCaption, _allies), 1, 1);
+            _layout.Controls.Add(Quadrant(_enemyCaption, _enemyRoster), 0, 2);
+            _layout.Controls.Add(Quadrant(_enemyDamageCaption, _enemies), 1, 2);
+            Controls.Add(_layout);
             DamageView.Bind(this);
         }
 
@@ -207,7 +246,16 @@ namespace NineKings.DamageWindow
         {
             try
             {
-                DamageView.Copy(out string[] allyReceivers, out string[] allyAuthors, out double[] allyAmounts, out string[] enemyReceivers, out string[] enemyAuthors, out double[] enemyAmounts);
+                DamageView.Copy(
+                    out string[] allyReceivers, out string[] allyAuthors, out double[] allyAmounts,
+                    out string[] enemyReceivers, out string[] enemyAuthors, out double[] enemyAmounts,
+                    out string header, out string allyCaption, out string enemyCaption,
+                    out string[] allyCells, out string[] enemyCells);
+                _header.Text = header;
+                _allyCaption.Text = allyCaption;
+                _enemyCaption.Text = enemyCaption;
+                FillRoster(_allyRoster, allyCells);
+                FillRoster(_enemyRoster, enemyCells);
                 Fill(_allies, allyReceivers, allyAuthors, allyAmounts);
                 Fill(_enemies, enemyReceivers, enemyAuthors, enemyAmounts);
             }
@@ -220,6 +268,7 @@ namespace NineKings.DamageWindow
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            _layout.RowStyles[1] = new RowStyle(SizeType.Absolute, AllyRowHeight());
             DamageView.Flush(this);
             DamageView.Report?.Invoke("Damage window is open.");
         }
@@ -236,6 +285,81 @@ namespace NineKings.DamageWindow
             base.OnFormClosing(e);
         }
 
+        private static Label MakeLabel()
+        {
+            return new Label
+            {
+                AutoSize = true,
+                Dock = DockStyle.Top,
+                Padding = new Padding(6, 6, 6, 2)
+            };
+        }
+
+        private static Panel Quadrant(Label caption, DataGridView grid)
+        {
+            var panel = new Panel { Dock = DockStyle.Fill };
+            panel.Controls.Add(grid);
+            panel.Controls.Add(caption);
+            return panel;
+        }
+
+        private int AllyRowHeight()
+        {
+            int caption = Math.Max(_allyCaption.PreferredHeight, _allyDamageCaption.PreferredHeight);
+            return caption + GridHeaderHeight + (GridRowHeight * AllyRowCount) + SystemInformation.HorizontalScrollBarHeight + 2;
+        }
+
+        private static void FillRoster(DataGridView grid, string[] cells)
+        {
+            if (grid.Columns.Count != RosterHeaders.Length)
+            {
+                grid.Columns.Clear();
+                for (int i = 0; i < RosterHeaders.Length; i++)
+                    grid.Columns.Add("roster" + i.ToString(CultureInfo.InvariantCulture), RosterHeaders[i]);
+            }
+
+            int scroll = ReadScroll(grid);
+            int width = RosterHeaders.Length;
+            int count = cells == null ? 0 : cells.Length / width;
+            grid.Rows.Clear();
+            for (int row = 0; row < count; row++)
+            {
+                var values = new object[width];
+                for (int column = 0; column < width; column++)
+                    values[column] = cells[row * width + column] ?? "";
+                grid.Rows.Add(values);
+            }
+
+            RestoreScroll(grid, scroll);
+        }
+
+        private static int ReadScroll(DataGridView grid)
+        {
+            if (!grid.IsHandleCreated || grid.Rows.Count == 0)
+                return -1;
+            try
+            {
+                return grid.FirstDisplayedScrollingRowIndex;
+            }
+            catch (InvalidOperationException)
+            {
+                return -1;
+            }
+        }
+
+        private static void RestoreScroll(DataGridView grid, int scroll)
+        {
+            if (scroll < 0 || scroll >= grid.Rows.Count)
+                return;
+            try
+            {
+                grid.FirstDisplayedScrollingRowIndex = scroll;
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
         private static DataGridView CreateGrid()
         {
             return new DataGridView
@@ -250,7 +374,10 @@ namespace NineKings.DamageWindow
                 MultiSelect = false,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells,
                 BackgroundColor = System.Drawing.SystemColors.Window,
-                BorderStyle = BorderStyle.None
+                BorderStyle = BorderStyle.None,
+                RowTemplate = { Height = GridRowHeight },
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
+                ColumnHeadersHeight = GridHeaderHeight
             };
         }
 
@@ -281,18 +408,7 @@ namespace NineKings.DamageWindow
             }
 
             authorOrder.Sort(StringComparer.Ordinal);
-            int scroll = -1;
-            if (grid.IsHandleCreated && grid.Rows.Count > 0)
-            {
-                try
-                {
-                    scroll = grid.FirstDisplayedScrollingRowIndex;
-                }
-                catch (InvalidOperationException)
-                {
-                    scroll = -1;
-                }
-            }
+            int scroll = ReadScroll(grid);
             if (!ColumnsMatch(grid, authorOrder))
             {
                 grid.Columns.Clear();
@@ -327,16 +443,7 @@ namespace NineKings.DamageWindow
                 grid.Rows.Add(values);
             }
 
-            if (scroll >= 0 && scroll < grid.Rows.Count)
-            {
-                try
-                {
-                    grid.FirstDisplayedScrollingRowIndex = scroll;
-                }
-                catch (InvalidOperationException)
-                {
-                }
-            }
+            RestoreScroll(grid, scroll);
         }
 
         private static bool ColumnsMatch(DataGridView grid, List<string> authors)

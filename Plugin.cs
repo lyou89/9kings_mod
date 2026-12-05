@@ -31,7 +31,7 @@ namespace NineKings
                 "Battle",
                 "ShowPanel",
                 true,
-                "Show the troop roster inside the game. Left Alt toggles this.");
+                "Show the troop and damage window. Left Alt toggles this.");
             RestoreRound = Config.Bind(
                 "Save",
                 "RestoreRound",

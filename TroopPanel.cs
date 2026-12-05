@@ -11,7 +11,6 @@ using Core.Itens;
 using Gameplay;
 using Policies;
 using UnityEngine;
-using UnityEngine.UI;
 
 using Il2CppInterop.Runtime;
 
@@ -22,14 +21,11 @@ namespace NineKings
         private const float RefreshSeconds = 0.2f;
 
         private float _nextRefresh;
-        private string _header = "Waiting for a run.";
-        private string _allies = "";
-        private string _enemies = "";
-        private GameObject _root;
-        private Text _headerText;
-        private Text _alliesText;
-        private Text _enemiesText;
-        private bool _overlayFailed;
+        private static string HeaderText = "Waiting for a run.    Space pauses";
+        private static string AllyCaption = "Allies";
+        private static string EnemyCaption = "Enemies";
+        private static string[] AllyCells = Array.Empty<string>();
+        private static string[] EnemyCells = Array.Empty<string>();
         private bool _policiesLogged;
         private bool _policiesWarned;
         private bool _poolsWarned;
@@ -52,8 +48,7 @@ namespace NineKings
             if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.LeftAlt) && NineKingsPlugin.ShowPanel != null)
             {
                 NineKingsPlugin.ShowPanel.Value = !NineKingsPlugin.ShowPanel.Value;
-                NineKingsPlugin.LogSource?.LogInfo($"Troop panel {(NineKingsPlugin.ShowPanel.Value ? "shown" : "hidden")}.");
-                ApplyOverlay();
+                NineKingsPlugin.LogSource?.LogInfo($"Damage window {(NineKingsPlugin.ShowPanel.Value ? "shown" : "hidden")}.");
                 DamageWindowHost.Sync(PanelVisible());
             }
 
@@ -108,7 +103,7 @@ namespace NineKings
             }
 
             Render();
-            ApplyOverlay();
+            DamageWindowHost.Sync(PanelVisible());
         }
 
         private void KillEnemyTroops()
@@ -175,15 +170,15 @@ namespace NineKings
                 if (data != null && data.Running)
                     CaptureInitialRoster(data);
                 Render();
-                ApplyOverlay();
                 DamageWindowHost.Sync(PanelVisible());
             }
             catch (Exception ex)
             {
-                _header = "Troop panel error";
-                _allies = ex.GetType().Name;
-                _enemies = ex.Message;
-                ApplyOverlay();
+                HeaderText = "Troop panel error";
+                AllyCaption = ex.GetType().Name;
+                EnemyCaption = ex.Message;
+                AllyCells = Array.Empty<string>();
+                EnemyCells = Array.Empty<string>();
                 DamageWindowHost.Sync(PanelVisible());
                 NineKingsPlugin.LogSource?.LogError($"Troop panel failed: {ex}");
             }
@@ -550,116 +545,97 @@ namespace NineKings
             NineKingsPlugin.LogSource?.LogInfo($"Year {_snapWave} started. Enemy king: {king}\n{troops}");
         }
 
+        internal static void CopyRoster(out string header, out string allyCaption, out string enemyCaption, out string[] allyCells, out string[] enemyCells)
+        {
+            header = HeaderText;
+            allyCaption = AllyCaption;
+            enemyCaption = EnemyCaption;
+            allyCells = AllyCells;
+            enemyCells = EnemyCells;
+        }
+
         private void Render()
         {
             if (_initialAllies == null && _initialEnemies == null)
             {
-                _header = _paused ? "PAUSED    Space resumes" : "Waiting for a run.    Space pauses";
-                _allies = "";
-                _enemies = "";
+                HeaderText = _paused ? "PAUSED    Space resumes" : "Waiting for a run.    Space pauses";
+                AllyCaption = "Allies";
+                EnemyCaption = "Enemies";
+                AllyCells = Array.Empty<string>();
+                EnemyCells = Array.Empty<string>();
                 return;
             }
+
+            if (!DamageLedger.AcceptingUpdates())
+                return;
 
             SideSummary liveAllies = Summarize(Wave.Allies);
             SideSummary liveEnemies = Summarize(Wave.Enemies);
-            _header = _paused
+            HeaderText = _paused
                 ? $"Year {_snapWave}    PAUSED    Space resumes"
                 : $"Year {_snapWave}    Space pauses    LeftAlt hides";
-            _allies = FormatSide("Allies", _initialAllies, liveAllies);
-            _enemies = FormatSide("Enemies", _initialEnemies, liveEnemies);
+            AllyCaption = SideCaption("Allies", _initialAllies, liveAllies);
+            EnemyCaption = SideCaption("Enemies", _initialEnemies, liveEnemies);
+            AllyCells = RosterCells(_initialAllies, liveAllies);
+            EnemyCells = RosterCells(_initialEnemies, liveEnemies);
         }
 
-        private void ApplyOverlay()
+        private static string SideCaption(string title, SideSummary initial, SideSummary live)
         {
-            if (_overlayFailed)
-                return;
+            return title
+                + "  start x" + (initial == null ? 0 : initial.Units).ToString(CultureInfo.InvariantCulture)
+                + "  alive x" + (live == null ? 0 : live.Units).ToString(CultureInfo.InvariantCulture)
+                + "  hp " + FormatHp(live == null ? 0d : live.CurrentHp);
+        }
 
-            try
+        private static string[] RosterCells(SideSummary initial, SideSummary live)
+        {
+            var liveByName = new Dictionary<string, Row>(StringComparer.Ordinal);
+            if (live != null)
             {
-                EnsureOverlay();
-                if (_root == null)
-                    return;
-
-                bool visible = NineKingsPlugin.ShowPanel == null || NineKingsPlugin.ShowPanel.Value;
-                if (_root.activeSelf != visible)
-                    _root.SetActive(visible);
-                if (!visible)
-                    return;
-
-                _headerText.text = _header ?? "";
-                _alliesText.text = _allies ?? "";
-                _enemiesText.text = _enemies ?? "";
+                for (int i = 0; i < live.Rows.Length; i++)
+                    liveByName[live.Rows[i].Name] = live.Rows[i];
             }
-            catch (Exception ex)
+
+            var cells = new List<string>();
+            if (initial != null)
             {
-                _overlayFailed = true;
-                NineKingsPlugin.LogSource?.LogError($"In-game troop panel failed: {ex}");
+                for (int i = 0; i < initial.Rows.Length; i++)
+                {
+                    Row row = initial.Rows[i];
+                    liveByName.TryGetValue(row.Name, out Row alive);
+                    AppendCells(cells, row, alive);
+                    liveByName.Remove(row.Name);
+                }
             }
+
+            foreach (Row extra in liveByName.Values)
+                AppendCells(cells, null, extra);
+            return cells.ToArray();
         }
 
-        private void EnsureOverlay()
+        private static void AppendCells(List<string> cells, Row initial, Row alive)
         {
-            if (_root != null)
-                return;
-
-            _root = new GameObject("NineKingsTroopPanel");
-            DontDestroyOnLoad(_root);
-
-            var canvas = _root.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 5000;
-
-            var scaler = _root.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (font == null)
-                font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-
-            var background = CreateBackground(_root.transform);
-            _headerText = CreateLabel(background, font, 18, FontStyle.Bold, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(12f, -42f), new Vector2(-12f, -8f));
-            _alliesText = CreateLabel(background, font, 15, FontStyle.Normal, new Vector2(0f, 0f), new Vector2(0.5f, 1f), new Vector2(12f, 10f), new Vector2(-8f, -48f));
-            _enemiesText = CreateLabel(background, font, 15, FontStyle.Normal, new Vector2(0.5f, 0f), new Vector2(1f, 1f), new Vector2(8f, 10f), new Vector2(-12f, -48f));
-            NineKingsPlugin.LogSource?.LogInfo("Troop panel is drawing inside the game.");
-        }
-
-        private static RectTransform CreateBackground(Transform parent)
-        {
-            var panel = new GameObject("Background");
-            panel.transform.SetParent(parent, false);
-            var image = panel.AddComponent<Image>();
-            image.color = new Color(0.05f, 0.06f, 0.08f, 0.82f);
-            image.raycastTarget = false;
-            var rect = image.rectTransform;
-            rect.anchorMin = new Vector2(0.08f, 0.58f);
-            rect.anchorMax = new Vector2(0.92f, 0.98f);
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            return rect;
-        }
-
-        private static Text CreateLabel(Transform parent, Font font, int size, FontStyle style, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
-        {
-            var label = new GameObject("Label");
-            label.transform.SetParent(parent, false);
-            var text = label.AddComponent<Text>();
-            text.font = font;
-            text.fontSize = size;
-            text.fontStyle = style;
-            text.color = new Color(0.95f, 0.93f, 0.86f);
-            text.alignment = TextAnchor.UpperLeft;
-            text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.verticalOverflow = VerticalWrapMode.Overflow;
-            text.raycastTarget = false;
-            text.supportRichText = false;
-            var rect = text.rectTransform;
-            rect.anchorMin = anchorMin;
-            rect.anchorMax = anchorMax;
-            rect.offsetMin = offsetMin;
-            rect.offsetMax = offsetMax;
-            return text;
+            Row named = initial ?? alive;
+            double samples = Math.Max(named.Samples, 1);
+            var name = new StringBuilder(named.Name);
+            if (named.IsRanged)
+                name.Append(" (ranged, ").Append(named.Range.ToString(CultureInfo.InvariantCulture)).Append("m)");
+            if (named.ProjectileBased)
+                name.Append(" (projectile, ").Append(named.ProjectileSize.ToString(CultureInfo.InvariantCulture)).Append("m)");
+            cells.Add(name.ToString());
+            cells.Add((initial == null ? 0 : initial.Count).ToString(CultureInfo.InvariantCulture));
+            cells.Add(FormatStat(named.Attack / samples));
+            cells.Add(FormatStat(named.Speed / samples));
+            Row hits = alive != null && alive.HitSamples > 0 ? alive : named;
+            cells.Add(hits.HitSamples == 0 ? "-" : FormatStat(hits.Hits / (double)hits.HitSamples));
+            cells.Add(hits.HitSamples == 0 ? "-" : FormatHp(hits.Dealt / hits.HitSamples));
+            cells.Add(FormatStat(named.Move / samples));
+            cells.Add((alive == null ? 0 : alive.Count).ToString(CultureInfo.InvariantCulture));
+            cells.Add(FormatHp(initial == null ? 0d : initial.MaxHp / Math.Max(initial.Samples, 1)));
+            cells.Add(FormatHp(alive == null ? 0d : alive.CurrentHp / samples));
+            Row received = alive != null && alive.Samples > 0 ? alive : named;
+            cells.Add(FormatReceived(received.Received));
         }
 
         private static SideSummary Summarize(Il2CppSystem.Collections.Generic.List<Troop> troops)

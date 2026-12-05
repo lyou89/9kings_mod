@@ -123,10 +123,12 @@ namespace NineKings
                 enemyAmounts[i] = Enemies[i].Amount;
             }
 
+            TroopPanel.CopyRoster(out string header, out string allyCaption, out string enemyCaption, out string[] allyCells, out string[] enemyCells);
             Invoke(_apply, new object[]
             {
                 allyReceivers, allyAuthors, allyAmounts,
-                enemyReceivers, enemyAuthors, enemyAmounts
+                enemyReceivers, enemyAuthors, enemyAmounts,
+                header, allyCaption, enemyCaption, allyCells, enemyCells
             });
         }
 

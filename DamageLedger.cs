@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Core;
 using Core.Entities;
 using HarmonyLib;
 using Il2CppInterop.Runtime;
@@ -12,17 +13,19 @@ namespace NineKings
 
         private static readonly object Gate = new object();
         private static readonly object NameGate = new object();
-        private static readonly Dictionary<IntPtr, Stack<double>> Pending = new Dictionary<IntPtr, Stack<double>>();
-        private static readonly Stack<Stack<double>> Spare = new Stack<Stack<double>>();
+        private static readonly Dictionary<IntPtr, Stack<PendingHit>> Pending = new Dictionary<IntPtr, Stack<PendingHit>>();
+        private static readonly Stack<Stack<PendingHit>> Spare = new Stack<Stack<PendingHit>>();
         private static readonly Dictionary<Key, double> Sums = new Dictionary<Key, double>();
         private static readonly Dictionary<IntPtr, string> ClassLabels = new Dictionary<IntPtr, string>();
+        private static bool _seenEnemies;
+        private static bool _frozen;
 
         internal static void Clear()
         {
             TroopPanel.ClearLabels();
             lock (Gate)
             {
-                foreach (Stack<double> stack in Pending.Values)
+                foreach (Stack<PendingHit> stack in Pending.Values)
                 {
                     stack.Clear();
                     Spare.Push(stack);
@@ -30,6 +33,31 @@ namespace NineKings
 
                 Pending.Clear();
                 Sums.Clear();
+                _seenEnemies = false;
+                _frozen = false;
+            }
+        }
+
+        internal static bool AcceptingUpdates()
+        {
+            lock (Gate)
+            {
+                if (_frozen)
+                    return false;
+                int alive = EnemyCount();
+                if (alive > 0)
+                {
+                    _seenEnemies = true;
+                    return true;
+                }
+
+                if (_seenEnemies && alive == 0)
+                {
+                    _frozen = true;
+                    return false;
+                }
+
+                return true;
             }
         }
 
@@ -50,29 +78,34 @@ namespace NineKings
             }
         }
 
-        private static void Push(IntPtr pointer, double hp)
+        private static void Push(IntPtr pointer, double hp, bool enemiesWereAlive)
         {
             lock (Gate)
             {
-                if (!Pending.TryGetValue(pointer, out Stack<double> stack))
+                if (enemiesWereAlive)
+                    _seenEnemies = true;
+                if (!Pending.TryGetValue(pointer, out Stack<PendingHit> stack))
                 {
-                    stack = Spare.Count > 0 ? Spare.Pop() : new Stack<double>(8);
+                    stack = Spare.Count > 0 ? Spare.Pop() : new Stack<PendingHit>(8);
                     Pending.Add(pointer, stack);
                 }
 
-                stack.Push(hp);
+                stack.Push(new PendingHit(hp, enemiesWereAlive));
             }
         }
 
-        private static bool TryPop(IntPtr pointer, out double hp)
+        private static bool TryPop(IntPtr pointer, out double hp, out bool enemiesWereAlive)
         {
             lock (Gate)
             {
                 hp = 0d;
-                if (!Pending.TryGetValue(pointer, out Stack<double> stack) || stack.Count == 0)
+                enemiesWereAlive = false;
+                if (!Pending.TryGetValue(pointer, out Stack<PendingHit> stack) || stack.Count == 0)
                     return false;
 
-                hp = stack.Pop();
+                PendingHit hit = stack.Pop();
+                hp = hit.Hp;
+                enemiesWereAlive = hit.EnemiesWereAlive;
                 if (stack.Count == 0)
                 {
                     Pending.Remove(pointer);
@@ -81,6 +114,30 @@ namespace NineKings
                 }
 
                 return true;
+            }
+        }
+
+        private static int EnemyCount()
+        {
+            try
+            {
+                return Wave.EnemiesAlive;
+            }
+            catch (Exception)
+            {
+                return -1;
+            }
+        }
+
+        private static void FreezeIfFightOver()
+        {
+            lock (Gate)
+            {
+                if (_frozen || !_seenEnemies)
+                    return;
+                int alive = EnemyCount();
+                if (alive == 0)
+                    _frozen = true;
             }
         }
 
@@ -187,29 +244,43 @@ namespace NineKings
             {
                 if (__instance == null)
                     return;
-                Push(__instance.Pointer, ReadHp(__instance));
+                int alive = EnemyCount();
+                Push(__instance.Pointer, ReadHp(__instance), alive > 0);
             }
 
             private static void Postfix(Entity __instance, Entity author)
             {
-                if (__instance == null || !TryPop(__instance.Pointer, out double before) || double.IsNaN(before))
+                if (__instance == null || !TryPop(__instance.Pointer, out double before, out bool enemiesWereAlive) || double.IsNaN(before))
                     return;
 
-                double after = ReadHp(__instance);
-                if (double.IsNaN(after))
-                    return;
-
-                double removed = before - after;
-                if (removed <= 0d || !TrySide(__instance, out bool receiverIsEnemy))
-                    return;
-
-                if (author != null)
+                bool record = enemiesWereAlive || !_seenEnemies;
+                if (record)
                 {
-                    if (!TrySide(author, out bool authorIsEnemy) || authorIsEnemy == receiverIsEnemy)
-                        return;
+                    double after = ReadHp(__instance);
+                    double removed = double.IsNaN(after) ? 0d : before - after;
+                    if (removed > 0d && TrySide(__instance, out bool receiverIsEnemy))
+                    {
+                        bool sameSide = false;
+                        if (author != null)
+                            sameSide = !TrySide(author, out bool authorIsEnemy) || authorIsEnemy == receiverIsEnemy;
+                        if (!sameSide)
+                            Add(receiverIsEnemy, LabelOf(__instance), author == null ? None : LabelOf(author), removed);
+                    }
                 }
 
-                Add(receiverIsEnemy, LabelOf(__instance), author == null ? None : LabelOf(author), removed);
+                FreezeIfFightOver();
+            }
+        }
+
+        private readonly struct PendingHit
+        {
+            internal readonly double Hp;
+            internal readonly bool EnemiesWereAlive;
+
+            internal PendingHit(double hp, bool enemiesWereAlive)
+            {
+                Hp = hp;
+                EnemiesWereAlive = enemiesWereAlive;
             }
         }
 
