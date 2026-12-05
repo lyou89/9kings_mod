@@ -24,7 +24,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <DefaultItemExcludes>IMGUIModule.Il2Cpp.CoreCLR.Patcher\**</DefaultItemExcludes>
+    <DefaultItemExcludes>IMGUIModule.Il2Cpp.CoreCLR.Patcher\**;DamageWindow\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <Target Name="WarnIfBadGamePath" AfterTargets="PrepareForBuild">
@@ -49,6 +49,10 @@
     </Reference>
     <Reference Include="0Harmony">
       <HintPath>$(GamePath)\BepInEx\core\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MonoMod.RuntimeDetour">
+      <HintPath>$(GamePath)\BepInEx\core\MonoMod.RuntimeDetour.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Il2CppInterop.Runtime">
@@ -88,6 +92,29 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+
+  <Target Name="BuildDamageWindow" BeforeTargets="copy_dll">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)DamageWindow\DamageWindow.csproj"
+             Properties="Configuration=$(Configuration)"
+             Targets="Restore;Build" />
+    <PropertyGroup>
+      <_DamageWindowDll>$(MSBuildThisFileDirectory)DamageWindow\bin\$(Configuration)\net6.0-windows\DamageWindow.dll</_DamageWindowDll>
+      <_DamageWindowPdb>$(MSBuildThisFileDirectory)DamageWindow\bin\$(Configuration)\net6.0-windows\DamageWindow.pdb</_DamageWindowPdb>
+    </PropertyGroup>
+    <MakeDir Directories="$(GamePath)\BepInEx\ninekings"
+             Condition="'$(GamePath)' != '' and Exists('$(GamePath)\BepInEx')" />
+    <Copy SourceFiles="$(_DamageWindowDll)"
+          DestinationFolder="$(GamePath)\BepInEx\ninekings\"
+          Condition="'$(GamePath)' != '' and Exists('$(_DamageWindowDll)')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(_DamageWindowPdb)"
+          DestinationFolder="$(GamePath)\BepInEx\ninekings\"
+          Condition="'$(GamePath)' != '' and Exists('$(_DamageWindowPdb)')"
+          SkipUnchangedFiles="true" />
+    <Message Importance="high"
+             Condition="'$(GamePath)' != '' and Exists('$(_DamageWindowDll)')"
+             Text="Copied DamageWindow.dll to $(GamePath)\BepInEx\ninekings\" />
+  </Target>
 
   <Target Name="copy_dll">
     <Error Condition="!Exists('$(TargetPath)')"

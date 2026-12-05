@@ -39,6 +39,7 @@ namespace NineKings
             string pluginDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
             PolicyFilter.Load(Path.Combine(pluginDirectory, "GameMod.yaml"));
             new Harmony(PluginInfo.PLUGIN_GUID).PatchAll(typeof(NineKingsPlugin).Assembly);
+            DamageLedger.Install();
 
             AddComponent<TroopPanel>();
             Log.LogInfo($"Plugin {PluginInfo.PLUGIN_GUID} is loaded!");

@@ -52,6 +52,7 @@ namespace NineKings
                 NineKingsPlugin.ShowPanel.Value = !NineKingsPlugin.ShowPanel.Value;
                 NineKingsPlugin.LogSource?.LogInfo($"Troop panel {(NineKingsPlugin.ShowPanel.Value ? "shown" : "hidden")}.");
                 ApplyOverlay();
+                DamageWindowHost.Sync(PanelVisible());
             }
 
             if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.Space))
@@ -173,6 +174,7 @@ namespace NineKings
                     CaptureInitialRoster(data);
                 Render();
                 ApplyOverlay();
+                DamageWindowHost.Sync(PanelVisible());
             }
             catch (Exception ex)
             {
@@ -180,6 +182,7 @@ namespace NineKings
                 _allies = ex.GetType().Name;
                 _enemies = ex.Message;
                 ApplyOverlay();
+                DamageWindowHost.Sync(PanelVisible());
                 NineKingsPlugin.LogSource?.LogError($"Troop panel failed: {ex}");
             }
         }
@@ -344,6 +347,8 @@ namespace NineKings
                 _stableTicks = 0;
                 _initialAllies = null;
                 _initialEnemies = null;
+                AttackTickLog.Clear();
+                DamageLedger.Clear();
                 if (_archivedWave != data.Wave)
                 {
                     _archivedWave = data.Wave;
@@ -677,8 +682,20 @@ namespace NineKings
                 string key = TroopLabel(troop);
                 if (!rows.TryGetValue(key, out Row row))
                 {
+                    // first time we see this troop
                     row = new Row { Name = key };
                     rows.Add(key, row);
+
+                    // get the EntityData
+                    EntitySo data = troop._config;
+                    if (data != null)
+                    {
+                        row.Received = SafeReceived(troop);
+                        row.IsRanged = data.IsRanged;
+                        row.Range = row.IsRanged ? data.AttackRange : 0f;
+                        row.ProjectileBased = data.ProjectileBased;
+                        row.ProjectileSize = row.ProjectileBased ? data.ProjectileSize : -1.0f;                        
+                    }
                 }
 
                 int bodies = troop.clusterSize > 1 ? troop.clusterSize : 1;
@@ -687,6 +704,12 @@ namespace NineKings
                 row.Samples++;
                 row.Attack += SafeStat(troop.GetAttackStrength);
                 row.Speed += SafeStat(troop.GetAttackSpeed);
+                if (AttackTickLog.TryGet(troop, out int hits, out double dealt))
+                {
+                    row.Hits += hits;
+                    row.Dealt += dealt;
+                    row.HitSamples++;
+                }
                 row.Move += SafeStat(troop.GetMoveSpeed);
                 row.CurrentHp += troop.CurrentHP;
                 row.MaxHp += maxHp;
@@ -741,7 +764,12 @@ namespace NineKings
         }
 
 
-        private static string TroopLabel(Troop troop)
+        private static bool PanelVisible()
+        {
+            return NineKingsPlugin.ShowPanel == null || NineKingsPlugin.ShowPanel.Value;
+        }
+
+        internal static string TroopLabel(Troop troop)
         {
             string name = null;
             try
@@ -822,12 +850,21 @@ namespace NineKings
             Row named = initial ?? alive;
             double samples = Math.Max(named.Samples, 1);
             text.Append(named.Name);
+            if (named.IsRanged)
+                text.Append(" (ranged, " + named.Range + "m)");
+            if (named.ProjectileBased)
+                text.Append(" (projectile, " + named.ProjectileSize + "m)");
             text.Append("  x");
             text.Append((initial == null ? 0 : initial.Count).ToString(CultureInfo.InvariantCulture));
             text.Append("  atk ");
             text.Append(FormatStat(named.Attack / samples));
             text.Append("  spd ");
             text.Append(FormatStat(named.Speed / samples));
+            text.Append("  hits ");
+            Row hits = alive != null && alive.HitSamples > 0 ? alive : named;
+            text.Append(hits.HitSamples == 0 ? "-" : FormatStat(hits.Hits / hits.HitSamples));
+            text.Append("  dmg ");
+            text.Append(hits.HitSamples == 0 ? "-" : FormatHp(hits.Dealt / hits.HitSamples));
             text.Append("  mov ");
             text.Append(FormatStat(named.Move / samples));
             text.Append("  alive x");
@@ -836,12 +873,35 @@ namespace NineKings
             text.Append(FormatHp(initial == null ? 0d : initial.MaxHp / Math.Max(initial.Samples, 1)));
             text.Append("  avghp ");
             text.Append(FormatHp(alive == null ? 0d : alive.CurrentHp / samples));
+            text.Append("  recv ");
+            Row received = alive != null && alive.Samples > 0 ? alive : named;
+            text.Append(FormatReceived(received.Received));
             text.Append('\n');
+        }
+
+        private static double SafeReceived(Troop troop)
+        {
+            try
+            {
+                EntityData data = troop.PlayData;
+                if (data == null)
+                    return 0d;
+                return data.receivedDamageMultiplier;
+            }
+            catch (Exception)
+            {
+                return 0d;
+            }
         }
 
         private static string FormatStat(double value)
         {
             return value.ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        private static string FormatReceived(double value)
+        {
+            return value.ToString("0.####", CultureInfo.InvariantCulture);
         }
 
         private static string FormatHp(double value)
@@ -857,9 +917,17 @@ namespace NineKings
             public int Samples;
             public double Attack;
             public double Speed;
+            public double Hits;
+            public double Dealt;
+            public int HitSamples;
             public double Move;
             public double CurrentHp;
             public double MaxHp;
+            public double Received;
+            public bool IsRanged;
+            public float Range;
+            public bool ProjectileBased;
+            public float ProjectileSize;
         }
 
         private sealed class SideSummary
