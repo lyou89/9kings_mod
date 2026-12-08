@@ -11,6 +11,7 @@ using Core.Itens;
 using Gameplay;
 using Policies;
 using UnityEngine;
+using Core.Kingdoms;
 
 using Il2CppInterop.Runtime;
 
@@ -26,6 +27,10 @@ namespace NineKings
         private static string EnemyCaption = "Enemies";
         private static string[] AllyCells = Array.Empty<string>();
         private static string[] EnemyCells = Array.Empty<string>();
+        private static readonly List<string> AllyExtraOrder = new List<string>();
+        private static readonly List<string> EnemyExtraOrder = new List<string>();
+        private static readonly Dictionary<string, Row> AllyExtras = new Dictionary<string, Row>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, Row> EnemyExtras = new Dictionary<string, Row>(StringComparer.Ordinal);
         private bool _policiesLogged;
         private bool _policiesWarned;
         private bool _poolsWarned;
@@ -60,6 +65,12 @@ namespace NineKings
 
             if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.F6))
                 RestoreLatestRound();
+
+            if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.F7))
+                AddTroopsToPlots();
+
+            if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.RightAlt))
+                AddAttackSpeedToPlots(1.1d);
 
             if (Time.unscaledTime < _nextRefresh)
                 return;
@@ -344,6 +355,7 @@ namespace NineKings
                 _stableTicks = 0;
                 _initialAllies = null;
                 _initialEnemies = null;
+                ClearExtraRows();
                 AttackTickLog.Clear();
                 DamageLedger.Clear();
                 if (_archivedWave != data.Wave)
@@ -441,6 +453,60 @@ namespace NineKings
             catch (Exception ex)
             {
                 NineKingsPlugin.LogSource?.LogWarning($"Year {wave.ToString(CultureInfo.InvariantCulture)} save copy failed: {ex.Message}");
+            }
+        }
+
+        private static void AddTroopsToPlots()
+        {
+            try
+            {
+                var troopAreas = KingdomAreaManager.GetAreasWithTroops();
+                if (troopAreas == null || troopAreas.Count == 0)
+                {
+                    NineKingsPlugin.LogSource?.LogInfo("F7 add ignored: no KingdomArea has troops.");
+                    return;
+                }
+                for (int i = 0; i < troopAreas.Count; i++)
+                {
+                    KingdomArea area = troopAreas[i];
+                    if (area == null)
+                        continue;
+
+                    area.AddTroops(2);
+                }
+
+                NineKingsPlugin.LogSource?.LogInfo($"F7 added troops to {troopAreas.Count} areas.");
+            }
+            catch (Exception ex)
+            {
+                NineKingsPlugin.LogSource?.LogWarning($"F7 add troop failed: {ex.Message}");
+            }
+        }
+
+        private static void AddAttackSpeedToPlots(double speedBoost = 1.1d)
+        {
+            try
+            {
+                var troopAreas = KingdomAreaManager.GetAreasWithTroops();
+                if (troopAreas == null || troopAreas.Count == 0)
+                {
+                    NineKingsPlugin.LogSource?.LogInfo("RightAlt add ignored: no KingdomArea has troops.");
+                    return;
+                }
+                for (int i = 0; i < troopAreas.Count; i++)
+                {
+                    KingdomArea area = troopAreas[i];
+                    if (area == null)
+                        continue;
+
+                    area.AddAttackSpeed(speedBoost);
+                }
+
+                NineKingsPlugin.LogSource?.LogInfo($"RightAlt added {speedBoost.ToString(CultureInfo.InvariantCulture)} attack speed to {troopAreas.Count} areas.");
+            }
+            catch (Exception ex)
+            {
+                NineKingsPlugin.LogSource?.LogWarning($"RightAlt add attack speed failed: {ex.Message}");
             }
         }
 
@@ -563,6 +629,7 @@ namespace NineKings
                 EnemyCaption = "Enemies";
                 AllyCells = Array.Empty<string>();
                 EnemyCells = Array.Empty<string>();
+                ClearExtraRows();
                 return;
             }
 
@@ -576,8 +643,8 @@ namespace NineKings
                 : $"Year {_snapWave}    Space pauses    LeftAlt hides";
             AllyCaption = SideCaption("Allies", _initialAllies, liveAllies);
             EnemyCaption = SideCaption("Enemies", _initialEnemies, liveEnemies);
-            AllyCells = RosterCells(_initialAllies, liveAllies);
-            EnemyCells = RosterCells(_initialEnemies, liveEnemies);
+            AllyCells = RosterCells(_initialAllies, liveAllies, AllyExtras, AllyExtraOrder);
+            EnemyCells = RosterCells(_initialEnemies, liveEnemies, EnemyExtras, EnemyExtraOrder);
         }
 
         private static string SideCaption(string title, SideSummary initial, SideSummary live)
@@ -588,7 +655,15 @@ namespace NineKings
                 + "  hp " + FormatHp(live == null ? 0d : live.CurrentHp);
         }
 
-        private static string[] RosterCells(SideSummary initial, SideSummary live)
+        private static void ClearExtraRows()
+        {
+            AllyExtraOrder.Clear();
+            EnemyExtraOrder.Clear();
+            AllyExtras.Clear();
+            EnemyExtras.Clear();
+        }
+
+        private static string[] RosterCells(SideSummary initial, SideSummary live, Dictionary<string, Row> remembered, List<string> order)
         {
             var liveByName = new Dictionary<string, Row>(StringComparer.Ordinal);
             if (live != null)
@@ -610,7 +685,24 @@ namespace NineKings
             }
 
             foreach (Row extra in liveByName.Values)
-                AppendCells(cells, null, extra);
+            {
+                if (!remembered.ContainsKey(extra.Name))
+                    order.Add(extra.Name);
+                remembered[extra.Name] = extra;
+            }
+
+            for (int i = 0; i < order.Count; i++)
+            {
+                Row row = remembered[order[i]];
+                if (!liveByName.ContainsKey(row.Name))
+                {
+                    row.Count = 0;
+                    row.CurrentHp = 0d;
+                }
+
+                AppendCells(cells, null, row);
+            }
+
             return cells.ToArray();
         }
 
@@ -625,15 +717,15 @@ namespace NineKings
                 name.Append(" (projectile, ").Append(named.ProjectileSize.ToString(CultureInfo.InvariantCulture)).Append("m)");
             cells.Add(name.ToString());
             cells.Add((initial == null ? 0 : initial.Count).ToString(CultureInfo.InvariantCulture));
+            cells.Add((alive == null ? 0 : alive.Count).ToString(CultureInfo.InvariantCulture));
+            cells.Add(FormatHp(initial == null ? 0d : initial.MaxHp / Math.Max(initial.Samples, 1)));
+            cells.Add(FormatHp(alive == null ? 0d : alive.CurrentHp / samples));
             cells.Add(FormatStat(named.Attack / samples));
             cells.Add(FormatStat(named.Speed / samples));
             Row hits = alive != null && alive.HitSamples > 0 ? alive : named;
             cells.Add(hits.HitSamples == 0 ? "-" : FormatStat(hits.Hits / (double)hits.HitSamples));
             cells.Add(hits.HitSamples == 0 ? "-" : FormatHp(hits.Dealt / hits.HitSamples));
             cells.Add(FormatStat(named.Move / samples));
-            cells.Add((alive == null ? 0 : alive.Count).ToString(CultureInfo.InvariantCulture));
-            cells.Add(FormatHp(initial == null ? 0d : initial.MaxHp / Math.Max(initial.Samples, 1)));
-            cells.Add(FormatHp(alive == null ? 0d : alive.CurrentHp / samples));
             Row received = alive != null && alive.Samples > 0 ? alive : named;
             cells.Add(FormatReceived(received.Received));
         }

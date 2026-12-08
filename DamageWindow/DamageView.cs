@@ -177,7 +177,7 @@ namespace NineKings.DamageWindow
 
         private static readonly string[] RosterHeaders =
         {
-            "Troop", "x", "atk", "spd", "hits", "dmg", "mov", "alive", "avghp_init", "avghp", "recv"
+            "Troop", "x", "alive", "avghp_init", "avghp", "atk", "spd", "hits", "dmg", "mov", "recv"
         };
 
         private readonly Label _header = MakeLabel();
