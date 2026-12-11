@@ -9,6 +9,7 @@ using Core;
 using Core.Entities;
 using Core.Itens;
 using Gameplay;
+using GameplayInterface;
 using Policies;
 using UnityEngine;
 using Core.Kingdoms;
@@ -69,6 +70,9 @@ namespace NineKings
             if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.F7))
                 AddTroopsToPlots();
 
+            if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.F10))
+                ShowPolicyView();
+
             if (BepInEx.UnityInput.Current.GetKeyDown(KeyCode.RightAlt))
                 AddAttackSpeedToPlots(1.1d);
 
@@ -115,6 +119,32 @@ namespace NineKings
 
             Render();
             DamageWindowHost.Sync(PanelVisible());
+        }
+
+        private void ShowPolicyView()
+        {
+            try
+            {
+                if (Wave.Data == null)
+                {
+                    NineKingsPlugin.LogSource?.LogInfo("F10 ignored: not in a run.");
+                    return;
+                }
+
+                GameplayUI_PolicyView view = GameplayUI.PolicyView;
+                if (view == null)
+                {
+                    NineKingsPlugin.LogSource?.LogInfo("F10 ignored: policy UI is not available.");
+                    return;
+                }
+
+                view.Show();
+                NineKingsPlugin.LogSource?.LogInfo("F10 opened the policy UI.");
+            }
+            catch (Exception ex)
+            {
+                NineKingsPlugin.LogSource?.LogError($"F10 failed: {ex}");
+            }
         }
 
         private void KillEnemyTroops()
@@ -205,6 +235,8 @@ namespace NineKings
                 Policy[] policies = Policy.GetAll();
                 if (policies == null || policies.Length == 0)
                     return;
+
+                PolicyFilter.BindPolicyOptions(policies);
 
                 var text = new StringBuilder();
                 text.Append("Policies ");

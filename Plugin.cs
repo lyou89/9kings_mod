@@ -23,10 +23,14 @@ namespace NineKings
         internal static ManualLogSource LogSource { get; private set; }
         internal static ConfigEntry<bool> ShowPanel { get; private set; }
         internal static ConfigEntry<string> RestoreRound { get; private set; }
+        internal static ConfigEntry<int> ExtraCardsAfterWave { get; private set; }
+        internal static ConfigEntry<int> ExtraShopCards { get; private set; }
+        internal static ConfigFile Settings { get; private set; }
 
         public override void Load()
         {
             LogSource = Log;
+            Settings = Config;
             ShowPanel = Config.Bind(
                 "Battle",
                 "ShowPanel",
@@ -37,9 +41,19 @@ namespace NineKings
                 "RestoreRound",
                 "",
                 "Year number F6 restores, such as 9. Empty restores the newest save_round folder.");
+            ExtraCardsAfterWave = Config.Bind(
+                "Cards",
+                "ExtraCardsAfterWave",
+                1,
+                "Extra cards added to the offer after each wave. 0 leaves the game amount.");
+            ExtraShopCards = Config.Bind(
+                "Cards",
+                "ExtraShopCards",
+                0,
+                new ConfigDescription(
+                    "Extra cards added to each shop offer. 0 keeps the game's 3. 1, 2, or 3 add that many.",
+                    new AcceptableValueList<int>(0, 1, 2, 3)));
 
-            string pluginDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-            PolicyFilter.Load(Path.Combine(pluginDirectory, "GameMod.yaml"));
             Harmony harmony = new Harmony(PluginInfo.PLUGIN_GUID);
             GuardNullNullableCopy(harmony);
             harmony.PatchAll(typeof(NineKingsPlugin).Assembly);

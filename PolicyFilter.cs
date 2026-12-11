@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using IGeneric = Il2CppSystem.Collections.Generic;
-using System.IO;
-using System.Text;
+using BepInEx.Configuration;
 using Core;
 using GameplayInterface;
 using HarmonyLib;
@@ -14,25 +13,99 @@ namespace NineKings
 {
     internal static class PolicyFilter
     {
+        private const string AllKingsSection = "AllKingsPolicies";
+        private const string SpecialSection = "SpecialPolicies";
+
         private static List<string> _goodAllKingsPolicies = new List<string>();
         private static List<string> _goodKingOrSpecialPolicies = new List<string>();
+        private static readonly Dictionary<string, ConfigEntry<bool>> _allKingsSelections = new Dictionary<string, ConfigEntry<bool>>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, ConfigEntry<bool>> _specialSelections = new Dictionary<string, ConfigEntry<bool>>(StringComparer.Ordinal);
+        private static bool _policyConfigReady;
 
-        internal static void Load(string path)
+        internal static void BindPolicyOptions(Policy[] policies)
         {
-            _goodAllKingsPolicies = new List<string>();
-            _goodKingOrSpecialPolicies = new List<string>();
-
-            if (!File.Exists(path))
-            {
-                NineKingsPlugin.LogSource?.LogInfo($"No policy filter. {path} was not found, so Policy.GetAll and Policy.GetRandom stay on the full list.");
+            if (_policyConfigReady || policies == null || policies.Length == 0 || NineKingsPlugin.Settings == null)
                 return;
+
+            var allKings = new List<string>();
+            var specials = new List<string>();
+            var seenAllKings = new HashSet<string>(StringComparer.Ordinal);
+            var seenSpecials = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < policies.Length; i++)
+            {
+                Policy policy = policies[i];
+                if (policy == null)
+                    continue;
+
+                string name = ClassName(policy);
+                if (name.Length == 0)
+                    continue;
+
+                if (policy.Owner == CardOwnership.All_Kings)
+                {
+                    if (seenAllKings.Add(name))
+                        allKings.Add(name);
+                }
+                else if (policy.Owner == CardOwnership.JackOfChaos || policy.Owner == CardOwnership.JackOfRainbow)
+                {
+                    if (seenSpecials.Add(name))
+                        specials.Add(name);
+                }
             }
 
-            string yaml = File.ReadAllText(path);
-            _goodAllKingsPolicies = ReadList(yaml, "Good_All_Kings_Policies") ?? new List<string>();
-            _goodKingOrSpecialPolicies = ReadList(yaml, "Good_Kings_Special_Policies") ?? new List<string>();
+            if (allKings.Count == 0 && specials.Count == 0)
+                return;
 
-            NineKingsPlugin.LogSource?.LogInfo($"Loaded {_goodAllKingsPolicies.Count} good all-kings policies and {_goodKingOrSpecialPolicies.Count} good king/special policies from {path}");
+            BindSection(
+                AllKingsSection,
+                allKings,
+                _allKingsSelections,
+                "All Kings policy. Turn on any number of these. Leave them all off to select none.");
+            BindSection(
+                SpecialSection,
+                specials,
+                _specialSelections,
+                "Jack of Chaos or Jack of Rainbow policy. Turn on any number of these. Leave them all off to select none.");
+            _policyConfigReady = true;
+            RefreshGoodPolicies();
+            NineKingsPlugin.LogSource?.LogInfo(
+                $"Registered {allKings.Count} All Kings policies in {AllKingsSection} and {specials.Count} special policies in {SpecialSection}. {_goodAllKingsPolicies.Count} all-kings and {_goodKingOrSpecialPolicies.Count} special policies are selected.");
+        }
+
+        private static void BindSection(string section, List<string> names, Dictionary<string, ConfigEntry<bool>> selections, string description)
+        {
+            names.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < names.Count; i++)
+            {
+                string name = names[i];
+                ConfigEntry<bool> entry = NineKingsPlugin.Settings.Bind(section, name, false, description);
+                entry.SettingChanged += OnPolicySelectionChanged;
+                selections[name] = entry;
+            }
+        }
+
+        private static void OnPolicySelectionChanged(object sender, EventArgs args)
+        {
+            RefreshGoodPolicies();
+        }
+
+        private static void RefreshGoodPolicies()
+        {
+            _goodAllKingsPolicies = SelectedNames(_allKingsSelections);
+            _goodKingOrSpecialPolicies = SelectedNames(_specialSelections);
+        }
+
+        private static List<string> SelectedNames(Dictionary<string, ConfigEntry<bool>> selections)
+        {
+            var selected = new List<string>();
+            foreach (KeyValuePair<string, ConfigEntry<bool>> pair in selections)
+            {
+                if (pair.Value.Value)
+                    selected.Add(pair.Key);
+            }
+
+            selected.Sort(StringComparer.Ordinal);
+            return selected;
         }
 
         internal static string ClassName(Policy policy)
@@ -43,60 +116,6 @@ namespace NineKings
             IntPtr klass = IL2CPP.il2cpp_object_get_class(policy.Pointer);
             string name = IL2CPP.il2cpp_class_get_name_(klass);
             return string.IsNullOrEmpty(name) ? "Policy" : name;
-        }
-
-        private static List<string> ReadList(string yaml, string key)
-        {
-            string[] lines = yaml.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-            for (int i = 0; i < lines.Length; i++)
-            {
-                string trimmed = StripComment(lines[i]).Trim();
-                int colon = trimmed.IndexOf(':');
-                if (colon < 0 || trimmed.Substring(0, colon).Trim() != key)
-                    continue;
-
-                string rest = trimmed.Substring(colon + 1).Trim();
-                if (rest.StartsWith("[", StringComparison.Ordinal) && rest.EndsWith("]", StringComparison.Ordinal))
-                    return SplitInline(rest.Substring(1, rest.Length - 2));
-
-                var names = new List<string>();
-                for (int j = i + 1; j < lines.Length; j++)
-                {
-                    string item = StripComment(lines[j]).Trim();
-                    if (item.Length == 0)
-                        continue;
-                    if (!item.StartsWith("-", StringComparison.Ordinal))
-                        break;
-
-                    string name = item.Substring(1).Trim().Trim('"', '\'');
-                    if (name.Length > 0)
-                        names.Add(name);
-                }
-
-                return names;
-            }
-
-            return null;
-        }
-
-        private static List<string> SplitInline(string text)
-        {
-            var names = new List<string>();
-            string[] parts = text.Split(',');
-            for (int i = 0; i < parts.Length; i++)
-            {
-                string name = parts[i].Trim().Trim('"', '\'');
-                if (name.Length > 0)
-                    names.Add(name);
-            }
-
-            return names;
-        }
-
-        private static string StripComment(string line)
-        {
-            int hash = line.IndexOf('#');
-            return hash < 0 ? line : line.Substring(0, hash);
         }
 
         private static void selectGoodPolicies(ref IGeneric.List<Policy> pool, string poolName)
